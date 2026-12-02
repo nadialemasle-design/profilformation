@@ -718,7 +718,7 @@ button .ic{pointer-events:none}
 .ap-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}.ap-head a.btn{text-decoration:none}.ap-head b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ap-body{overflow:auto;padding:14px 18px 18px}.ap-tit{flex:1;min-width:0;display:flex;flex-direction:column}.ap-tit b{font-size:15px;color:#12343F;white-space:normal !important;overflow:visible !important}.ap-tit small{color:var(--muted)}
 .ap-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ap-f{background:#F4F9FC;border:1px solid #DCE9F2;border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:2px}.ap-f span{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#55707a}.ap-f b{font-size:14px;color:#12343F}.ap-f small{font-weight:400;color:var(--muted)}
-.ap-sec{margin-top:14px}.ap-sec h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#2A6F97}.ap-ses{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}.ap-ses li{background:#E6F2FB;border-radius:999px;padding:3px 11px;font-size:13.5px;color:#12343F}.ap-body iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.ap-sec{margin-top:14px}.ap-sec0{margin-top:0}.ap-par{border:1px solid #CFE6F7;border-radius:12px;padding:10px;margin-bottom:8px;background:#FBFDFF}.ap-ph{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.ap-ph b{color:#12343F}.ap-ph small{color:var(--muted);flex:1}.ap-sec h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#2A6F97}.ap-ses{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}.ap-ses li{background:#E6F2FB;border-radius:999px;padding:3px 11px;font-size:13.5px;color:#12343F}.ap-body iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .ap-wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--muted);gap:6px;padding:20px}
 body.ap-lock{overflow:hidden}
 .pt-interne{color:var(--muted);font-weight:400}
@@ -1725,11 +1725,18 @@ function apercuOuvrir(fid, code){
   const ses = aVenir(m), u = safeUrl(m.lien), ci = certInfo(f, m), cpf = cpfTexte(m.titre, m.cpf);
   const j = ses.length ? joursDe(ses[0].texte) : 0, duree = j ? `${j} jour${j > 1 ? "s" : ""}` : (!parcours && f.duree ? f.duree : "");
   const ligne = (lab, v) => v ? `<div class="ap-f"><span>${lab}</span><b>${v}</b></div>` : "";
+  /* parcours qui portent le CPF : le parcours affiché, ou ceux qui contiennent ce module */
+  const tn = norm(m.titre || ""), pars = parcours ? [f] : (RAW.formations || []).filter(P => P.id !== f.id && (P.modules || []).length > 1 && P.modules.some(y => norm(y.titre || "") === tn));
+  const carteP = P => { const x = prixParcours(P), dP = (RAW.domaines || []).find(y => y.id === P.domaine) || {}, min = Number(P.cpfMinJours) || 0;
+    const cert = String(P.certification || "").replace(/\s*\(.*\)\s*$/, "") || String(dP.certification || "").split(":")[0].trim();
+    return `<div class="ap-par"><div class="ap-ph"><b>${esc(P.nom)}</b><small>${esc(P.duree || "")} · ${P.modules.length} modules${min ? ` · CPF dès ${min} jours` : ""}</small>${P.id !== state.fid ? `<button type="button" class="btn small" data-gofid="${esc(P.id)}">Voir le parcours</button>` : ""}</div>
+      <div class="ap-grid">${ligne("Tarif parcours", x ? esc(eur(x.parcours)) : "")}${ligne("Total avec certification (CPF)", x && x.cpf ? esc(eur(x.cpf)) : "")}${ligne("Certification", esc(cert) + (x && x.cert ? ` · ${esc(eur(x.cert))}` : ""))}${ligne("Modules", P.modules.map(y => esc(String(y.titre || "").split(":")[0].split(" - ")[0].trim())).join("<br>"))}</div></div>`; };
+  const parHtml = pars.length ? `<div class="ap-sec ap-sec0"><h4>${parcours ? "Parcours CPF" : pars.length > 1 ? `Parcours CPF qui contiennent ce module (${pars.length})` : "Parcours CPF qui contient ce module"}</h4>${pars.map(carteP).join("")}</div><div class="ap-sec"><h4>Ce module</h4></div>` : "";
   const fin = finHtml(m).replace(/<details class="mfin">/, '<details class="mfin" open>');
   let o = $("apOverlay"); if(!o){ o = document.createElement("div"); o.id = "apOverlay"; o.className = "ap-ov"; document.body.appendChild(o); }
   o.innerHTML = `<div class="ap-box" role="dialog" aria-modal="true" aria-label="Aperçu du module"><div class="ap-head"><div class="ap-tit"><b>${esc(m.titre)}</b><small>${esc(d.nom || "")}${parcours ? " · " + esc(f.nom) : ""}</small></div>
     ${u ? `<a class="btn small" href="${esc(u)}" target="_blank" rel="noopener">${ic("ext")} Programme complet</a>` : ""}<button type="button" class="btn small icb" id="apClose" title="Fermer (Échap)" aria-label="Fermer">✕</button></div>
-    <div class="ap-body">
+    <div class="ap-body">${parHtml}
       <div class="ap-grid">${ligne("Durée", esc(duree))}${ligne("Lieu", esc(lieuxTexte(f)))}
         ${ligne("Tarif", esc(eur(m.tarif)))}${Number(m.tarifParcours) > 0 ? ligne("Tarif parcours", esc(eur(m.tarifParcours)) + " <small>(plusieurs modules)</small>") : ""}
         ${ligne("Certification", (() => { const nom = (ci && ci.nom) || String(f.certification || "").replace(/\s*\(.*\)\s*$/, "") || String(d.certification || "").split(":")[0].trim(); return nom || ci ? esc(nom || "Certification") + (ci ? ` · ${esc(eur(ci.prix))}` : "") : ""; })())}${ligne("CPF", esc(cpf || "Non"))}
@@ -1740,6 +1747,7 @@ function apercuOuvrir(fid, code){
   o.hidden = false; document.body.classList.add("ap-lock"); o.querySelector("#apClose").focus();
 }
 function apercuFermer(){ const o = $("apOverlay"); if(o){ o.hidden = true; o.innerHTML = ""; } document.body.classList.remove("ap-lock"); }
+document.addEventListener("click", e => { const g = e.target.closest("[data-gofid]"); if(g){ apercuFermer(); state.fid = g.dataset.gofid; renderList(); renderDetail(); window.scrollTo({ top: 0, behavior: "smooth" }); return; } }, true);
 document.addEventListener("click", e => { const b = e.target.closest("[data-apf]"); if(b){ e.preventDefault(); e.stopPropagation(); apercuOuvrir(b.dataset.apf, b.dataset.apc); return; }
   if(e.target.id === "apClose" || e.target.id === "apOverlay") apercuFermer(); }, true);
 document.addEventListener("keydown", e => { if(e.key === "Escape" && $("apOverlay") && !$("apOverlay").hidden) apercuFermer(); });
