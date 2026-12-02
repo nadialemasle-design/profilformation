@@ -710,6 +710,7 @@ button .ic{pointer-events:none}
 .pb-fin button[data-pfin="ent"].on{background:#6A4C93}
 .pb-cert{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;flex:none}
 .pt-fin.ent{display:inline-block;cursor:default;color:#6A4C93;border-color:#CDBDE3;background:#F5F0FB}
+.pt-interne{color:var(--muted);font-weight:400}
 .pt-pref{display:flex;align-items:center;gap:8px;margin:0 46px 6px auto;padding:6px 10px;border-radius:10px;background:#FFF8E1;border:1px solid #F2C94C;font-size:13px;color:#5C4A00;cursor:pointer;width:max-content}
 .icb[hidden]{display:none!important}.icb{display:inline-flex!important;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 6px!important;line-height:1}.icb.icb-txt{padding:0 10px!important;font-size:12.5px}.icb .ic{width:17px;height:17px;margin:0;pointer-events:none}
 .reset{border:none;background:none;color:#2A6F97;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px 2px;white-space:nowrap}.reset[hidden]{display:none}
@@ -2698,7 +2699,7 @@ function renderProp(){
       ${r.totalCpf ? tot(`<b>Total ${r.dossiers.length > 1 ? `des ${r.dossiers.length} dossiers CPF` : "dossier CPF"}</b>`, `<b>${eur(r.totalCpf)}</b>`, "st") + tot(`Prise en charge CPF (plafond ${eur(PLAFOND_CPF)}${r.dossiers.length > 1 ? " par dossier" : ""})`, eur(r.priseEnCharge)) + tot(`Reste à charge CPF <small>(participation forfaitaire de ${eur(PARTICIPATION_CPF)}${r.dossiers.length > 1 ? " par dossier" : ""} incluse)</small> <label class="exo"><input type="checkbox" id="propExo"${prop.exonere ? " checked" : ""}> exonéré(e) de la participation</label>`, eur(r.resteCpf)) : ""}
       ${r.totalHors && r.cpf.length ? tot("Total formation hors CPF", eur(r.totalHors), "st") : ""}
       ${tot(r.cpf.length ? "<b>Total à votre charge</b>" : "<b>Total</b>", `<b>${eur(r.charge)}</b>`, "tt")}
-      ${r.jours ? tot(r.cpf.length ? "Nombre de jours · coût par jour à votre charge" : "Nombre de jours · coût par jour", `${r.jours} j · ${eur(r.parJour)}`) : ""}
+      ${r.jours ? tot(`Nombre de jours · coût par jour${r.cpf.length ? " à charge" : ""} <small class="pt-interne">(repère conseillère, absent du devis et de l'e-mail)</small>`, `${r.jours} j · ${eur(r.parJour)}`) : ""}
       </tbody></table>
       <div class="pb-acts"><button type="button" class="btn small" id="propCopy"><svg class="ic ic-g" viewBox="0 0 24 24" aria-hidden="true">${ICONS.copie}</svg>Copier le tableau</button><span class="msg" id="propMsg" role="status"></span></div></div>` : ""}`;
   document.body.style.paddingBottom = (bar.offsetHeight + 16) + "px"; document.documentElement.style.setProperty("--barh", bar.offsetHeight + "px"); /* le contenu n'est jamais caché sous la barre */
@@ -2729,7 +2730,7 @@ function propTexte(){
   if(r.totalCpf) L.push(["", prop.exonere ? "Reste à charge CPF (exonéré(e))" : "Reste à charge CPF (participation de 150 € incluse)", "", "", eur(r.resteCpf)].join("\t"));
   if(r.totalHors && r.cpf.length) L.push(["", "Total formation hors CPF", "", "", eur(r.totalHors)].join("\t"));
   L.push(["", sansCpf ? "Total" : "Total à votre charge", "", "", eur(r.charge)].join("\t"));
-  if(r.jours) L.push(["", "Nombre de jours", "", "", String(r.jours)].join("\t"), ["", sansCpf ? "Coût par jour" : "Coût par jour à votre charge", "", "", eur(r.parJour)].join("\t"));
+  if(r.jours) L.push(["", "Nombre de jours", "", "", String(r.jours)].join("\t"));
   if(sansCpf) return L.map(x => { const c = x.split("\t"); c.splice(3, 1); return c.join("\t"); }).join("\n"); /* sans CPF : pas de colonne Financement */
   return L.join("\n");
 }
@@ -2789,7 +2790,7 @@ async function propWord(){
       ligneTot(prop.exonere ? "Reste à charge CPF (exonéré(e) de la participation forfaitaire)" : `Reste à charge CPF, participation forfaitaire obligatoire de ${eur(PARTICIPATION_CPF)}${nd > 1 ? " par dossier" : ""} incluse **`, eur(r.resteCpf))); }
   if(avecHors && r.cpf.length) tots.push(ligneTot("Total formation hors CPF", eur(r.totalHors), BLEU_CLAIR, true));
   tots.push(ligneTot(avecCpf ? "Total à votre charge" : "Total", eur(r.charge), BLEU, true)); /* sans CPF : aucune mention du CPF ni du « à votre charge » */
-  if(r.jours){ tots.push(ligneTot("Nombre de jours de formation", String(r.jours), BLEU_CLAIR, true), ligneTot(avecCpf ? "Coût par jour à votre charge" : "Coût par jour", eur(r.parJour))); }
+  if(r.jours) tots.push(ligneTot("Nombre de jours de formation", String(r.jours), BLEU_CLAIR, true)); /* pas de coût par jour côté client : risque de confusion avec le reste à charge total */
   const bord = { style: BorderStyle.SINGLE, size: 6, color: "1F3864" };
   const table = new Table({ width: { size: total, type: WidthType.DXA }, columnWidths: cols, rows: [head].concat(lignes, tots),
     borders: { top: bord, bottom: bord, left: bord, right: bord, insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: "8EAADB" }, insideVertical: { style: BorderStyle.SINGLE, size: 4, color: "8EAADB" } } });
@@ -3130,7 +3131,7 @@ function devisTable(){
     [prop.exonere ? "Reste à charge CPF (exonéré(e) de la participation forfaitaire)" : `Reste à charge CPF, participation forfaitaire obligatoire de ${eur(PARTICIPATION_CPF)}${nd > 1 ? " par dossier" : ""} incluse **`, eur(r.resteCpf)]);
   if(H && C) T.push(["Total formation hors CPF", eur(r.totalHors), "#DAE9F7", 1]);
   T.push([C ? "Total à votre charge" : "Total", eur(r.charge), "#84CCEC", 1]);
-  if(r.jours) T.push(["Nombre de jours de formation", String(r.jours), "#DAE9F7", 1], [C ? "Coût par jour à votre charge" : "Coût par jour", eur(r.parJour)]);
+  if(r.jours) T.push(["Nombre de jours de formation", String(r.jours), "#DAE9F7", 1]);
   const html = `<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;border:1px solid #1F3864;max-width:720px"><tr>${th("Domaine")}${th("Formation (lien vers le programme)")}${th("Dates")}${H ? th(C ? "Tarifs hors CPF" : "Tarif") : ""}${C ? th("Tarifs préférentiels CPF") : ""}</tr>${rows.join("")}${T.map(x => tot(esc(x[0]), esc(x[1]), x[2], x[3])).join("")}</table>`;
   const notes = C ? NOTES_CPF() : [];
   const notesHtml = notes.length ? `<div style="margin-top:8px;max-width:720px">${notes.map(([t, g]) => `<p style="margin:0 0 6px;font-family:Calibri,Arial,sans-serif;font-size:11.5px;line-height:1.35;color:#555">${g ? `<b>${fmtLigne(t)}</b>` : fmtLigne(t)}</p>`).join("")}</div>` : "";
