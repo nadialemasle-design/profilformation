@@ -1649,7 +1649,7 @@ $("detail").addEventListener("click", e => {
 });
 function toutReinitialiser(){ /* ↺ : repart de zéro, proposition (parcours sélectionnés) comprise */
   state.tous = true; state.cat = ""; state.q = ""; state.scope = "tous"; state.fid = ""; state.pid = ""; state.cpf = false; ouvertes.clear();
-  prop.items = []; prop.ouvert = false; prop.mail = false; prop.exonere = false; prop.pref = true; prop.fin = "cpf"; prop.certEnt = false; MAILV.modele = "";
+  prop.items = []; prop.ouvert = false; prop.mail = false; prop.exonere = false; prop.pref = true; prop.fin = "cpf"; prop.certEnt = false; MAILV.modele = ""; MAILV.manuel = false;
   try{ sessionStorage.removeItem("proposition-v1"); propSave(); }catch(err){}
   $("q").value = ""; domOuverts.clear();
   try{ renderConsult(); }catch(err){ console.error("↺ renderConsult", err); }
@@ -2696,10 +2696,10 @@ document.addEventListener("click", async e => {
   if(e.target.id === "propOpen"){ prop.ouvert = !prop.ouvert; if(prop.ouvert) prop.mail = false; renderProp(); return; }
   if(e.target.id === "propMail"){ prop.mail = !prop.mail; if(prop.mail){ prop.ouvert = false; MAILV.texte = null; MAILV.html = null; } renderProp(); return; }
   if(e.target.id === "propReset"){
-    prop.items = []; prop.ouvert = false; prop.exonere = false; prop.pref = true; prop.fin = "cpf"; prop.certEnt = false; MAILV.modele = ""; propSave(); renderProp(); syncPropCtl(); toast("Proposition réinitialisée"); return;
+    prop.items = []; prop.ouvert = false; prop.exonere = false; prop.pref = true; prop.fin = "cpf"; prop.certEnt = false; MAILV.modele = ""; MAILV.manuel = false; propSave(); renderProp(); syncPropCtl(); toast("Proposition réinitialisée"); return;
   }
   const pf = e.target.closest("[data-pfin]"); if(pf){ const v = pf.dataset.pfin === "ent" ? "ent" : "cpf"; if(prop.fin !== v){ prop.fin = v;
-      const opco = mailAutres().some(m => m.id === "opco"); if(v === "ent" && opco && !MAILV.modele) MAILV.modele = "opco"; if(v === "cpf" && MAILV.modele === "opco") MAILV.modele = "";
+      MAILV.manuel = false; if(v === "cpf" && MAILV.modele && MAILV.modele === mailOpcoId()) MAILV.modele = ""; mailModeleAuto();
       MAILV.texte = null; MAILV.html = null; MAILV.cases = {}; propSave(); renderProp(); } return; }
   if(e.target.id === "propClear"){ prop.items = []; prop.ouvert = false; propSave(); renderProp(); syncPropCtl(); return; }
   const rz = e.target.closest("[data-pprixr]"); if(rz){ const it = prop.items[+rz.dataset.pprixr]; if(it){ delete it.prix; propSave(); renderProp(); } return; }
@@ -3388,7 +3388,11 @@ function renderModFromMOD(){ /* ré-affiche l'éditeur avec le brouillon MOD (or
 }
 /* nom court d'une ligne : nom de la formation, ou pour un module de parcours la 1re partie de son titre */
 const nomLigne = l => { if((l.f.modules || []).length < 2) return l.f.nom; const a = String(l.m.titre).split(":")[0].split(" - ")[0].trim(); return /^réseaux sociaux$/i.test(a) ? String(l.m.titre).trim() : a; };
+/* financement Entreprise / OPCO : le modèle d'e-mail « OPCO » est retenu d'office (tant que la conseillère n'en choisit pas un autre) */
+const mailOpcoId = () => { const a = mailAutres(), m = a.find(x => x.id === "opco") || a.find(x => /opco/i.test(String(x.nom || ""))); return m ? m.id : ""; };
+function mailModeleAuto(){ if(prop.fin !== "ent" || MAILV.manuel) return; const id = mailOpcoId(); if(id && MAILV.modele !== id){ MAILV.modele = id; MAILV.texte = null; MAILV.html = null; MAILV.cases = {}; } }
 function mailTexte(){
+  mailModeleAuto();
   const r = propCalcul(), L = [], nomL = nomLigne;
   const ligneF = l => `– ${nomL(l)}${l.it.session ? " – " + l.it.session : ""}`;
   const p = (RAW.profils || []).find(x => x.id === state.pid), noms = [...new Set(r.lignes.map(l => { const n = (l.f.modules || []).length; /* parcours complet → nom du parcours ; module(s) seul(s) → nom du module */
@@ -3398,6 +3402,7 @@ function mailTexte(){
 }
 function mlMaj(t){ $("mlCorps").value = t.corps; $("mlObjet").value = t.objet; const z = $("mlEdit"); if(z && MAILV.html == null) z.innerHTML = mailCorpsHtml(t.corps); }
 function mailHtml(){
+  mailModeleAuto();
   const r = propCalcul(), t = mailTexte();
   return `<div id="mailPanel"><div class="ml-grid"><div class="ml-opts">
     ${mailAutres().length ? `<label>Modèle d'e-mail<select id="mlModele">${[{ id: "", nom: "Modèle standard" }].concat(mailAutres()).map(m => `<option value="${esc(m.id)}"${m.id === (MAILV.modele || "") ? " selected" : ""}>${esc(m.nom || "Sans nom")}</option>`).join("")}</select></label>` : ""}
@@ -3413,7 +3418,7 @@ function mailHtml(){
 </div></div></div>`;
 }
 document.addEventListener("change", e => { if(e.target.id !== "mlModele") return;
-  MAILV.modele = e.target.value; MAILV.texte = null; MAILV.html = null; MAILV.cases = {}; renderProp(); const s = $("mlModele"); if(s) s.focus(); });
+  MAILV.modele = e.target.value; MAILV.manuel = true; MAILV.texte = null; MAILV.html = null; MAILV.cases = {}; renderProp(); const s = $("mlModele"); if(s) s.focus(); });
 document.addEventListener("input", e => {
   const id = e.target.id;
   if(id === "mlEdit"){ MAILV.html = e.target.innerHTML; if(MAILV.texte == null) MAILV.texte = $("mlCorps").value; return; } /* retouché : les options ne réécrivent plus le message */
