@@ -711,6 +711,14 @@ button .ic{pointer-events:none}
 .pb-cert{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;flex:none}
 .pt-fin.ent{display:inline-block;cursor:default;color:#6A4C93;border-color:#CDBDE3;background:#F5F0FB}
 .adm-catdom{color:#12343F !important}.adm-catdom small{font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)}
+.ap-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-left:6px;vertical-align:middle;border:1px solid #9CCBEA;background:#fff;color:#1F5A80;border-radius:999px;cursor:pointer;padding:0}
+.ap-btn:hover{background:#E6F2FB}.ap-btn .ic{width:14px;height:14px}
+.ap-ov{position:fixed;inset:0;z-index:1000;background:rgba(18,52,63,.55);display:flex;align-items:center;justify-content:center;padding:24px}
+.ap-box{background:#fff;border-radius:14px;width:min(1100px,100%);height:min(88vh,100%);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.ap-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}.ap-head a.btn{text-decoration:none}.ap-head b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ap-body{position:relative;flex:1}.ap-body iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.ap-wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--muted);gap:6px;padding:20px}
+body.ap-lock{overflow:hidden}
 .pt-interne{color:var(--muted);font-weight:400}
 .pt-pref{display:flex;align-items:center;gap:8px;margin:0 46px 6px auto;padding:6px 10px;border-radius:10px;background:#FFF8E1;border:1px solid #F2C94C;font-size:13px;color:#5C4A00;cursor:pointer;width:max-content}
 .icb[hidden]{display:none!important}.icb{display:inline-flex!important;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 6px!important;line-height:1}.icb.icb-txt{padding:0 10px!important;font-size:12.5px}.icb .ic{width:17px;height:17px;margin:0;pointer-events:none}
@@ -1430,7 +1438,7 @@ function renderDetail(){
   const n = cols.length, seul = cols.every(f => Object.keys(f.modules).length < 2);
   const rows = d.ordreModules.filter(m => cols.some(f => f.modules[m]));
   const txtOf = (f, m) => ((p.parcours[f.id].reponses||{})[m]) || (p.reponses||{})[m] || "";
-  const titre = (f, m) => { const t = esc(f.modules[m]); const u = safeUrl((f.liens||{})[m]); return u ? `<a class="mlink" href="${esc(u)}" target="_blank" rel="noopener" title="Ouvrir la fiche">${t}${ic("ext")}</a>` : t; };
+  const titre = (f, m) => { const t = esc(f.modules[m]); const u = safeUrl((f.liens||{})[m]); return u ? `<a class="mlink" href="${esc(u)}" target="_blank" rel="noopener" title="Ouvrir la fiche">${t}${ic("ext")}</a>${apBtn(u, f.modules[m])}` : t; };
   /* placement : chaque élément connaît sa ligne et sa colonne ; sur téléphone, on empile parcours par parcours pour l'en-tête et le pourquoi */
   const at = (r, c, span) => `style="grid-row:${r};grid-column:${c}${span?" / span "+span:""};--o:${r < 2 ? c*10 + r : 100 + r*10 + c}"`;
   const tarifs = f => {
@@ -1542,7 +1550,7 @@ function renderFormationDetail(el){
     ${parcours ? prixCarte(f) : ""}
     <div class="ff-mods">${mods.map(m => {
       const u = safeUrl(m.lien), t = u ? `<a class="mlink" href="${esc(u)}" target="_blank" rel="noopener">${esc(m.titre)}${ic("ext")}</a>` : esc(m.titre);
-      return `<div class="ff-mod">${parcours ? `<span class="code">${esc(m.code)}</span>` : ""}<div class="ff-mbody"><b>${t}${cpfBadge(cpfTexte(m.titre, m.cpf))}</b>${pied(m, { fid: f.id, parcours, avecM1, cert: parcours ? null : certInfo(f, m) })}${propCtl(f.id, m.code)}</div></div>`;
+      return `<div class="ff-mod">${parcours ? `<span class="code">${esc(m.code)}</span>` : ""}<div class="ff-mbody"><b>${t}${cpfBadge(cpfTexte(m.titre, m.cpf))}${u ? apBtn(u, m.titre) : ""}</b>${pied(m, { fid: f.id, parcours, avecM1, cert: parcours ? null : certInfo(f, m) })}${propCtl(f.id, m.code)}</div></div>`;
     }).join("")}</div>
     <section class="ff-who"><h3>Proposée à</h3>
       ${enParcours.length ? `<div class="ff-sub">En parcours (${enParcours.length})</div><div class="ff-list">${enParcours.map(p => lien(p, ((p.parcours || []).findIndex(x => x.formation === f.id) === 0) ? "le plus adapté" : "")).join("")}</div>` : ""}
@@ -1707,6 +1715,19 @@ function navRestaurer(){
 }
 window.addEventListener("popstate", navRestaurer);
 
+/* aperçu du programme (page du site CCI) dans une fenêtre, sans quitter l'application */
+const apBtn = (u, t) => `<button type="button" class="ap-btn" data-apu="${esc(u)}" data-apt="${esc(t || "")}" title="Aperçu du programme" aria-label="Aperçu du programme">${ic("loupe")}</button>`;
+function apercuOuvrir(u, t){
+  let o = $("apOverlay"); if(!o){ o = document.createElement("div"); o.id = "apOverlay"; o.className = "ap-ov"; document.body.appendChild(o); }
+  o.innerHTML = `<div class="ap-box" role="dialog" aria-modal="true" aria-label="Aperçu du programme"><div class="ap-head"><b>${esc(t || "Programme")}</b>
+    <a class="btn small" href="${esc(u)}" target="_blank" rel="noopener">${ic("ext")} Ouvrir dans un onglet</a><button type="button" class="btn small icb" id="apClose" title="Fermer (Échap)" aria-label="Fermer">✕</button></div>
+    <div class="ap-body"><div class="ap-wait">Chargement de la page…<br><small>Si rien ne s'affiche, le site n'autorise pas l'aperçu : utilisez « Ouvrir dans un onglet ».</small></div><iframe src="${esc(u)}" title="${esc(t || "Programme")}" referrerpolicy="no-referrer" onload="this.previousElementSibling.hidden=true"></iframe></div></div>`;
+  o.hidden = false; document.body.classList.add("ap-lock"); o.querySelector("#apClose").focus();
+}
+function apercuFermer(){ const o = $("apOverlay"); if(o){ o.hidden = true; o.innerHTML = ""; } document.body.classList.remove("ap-lock"); }
+document.addEventListener("click", e => { const b = e.target.closest("[data-apu]"); if(b){ e.preventDefault(); e.stopPropagation(); apercuOuvrir(b.dataset.apu, b.dataset.apt); return; }
+  if(e.target.id === "apClose" || e.target.id === "apOverlay") apercuFermer(); }, true);
+document.addEventListener("keydown", e => { if(e.key === "Escape" && $("apOverlay") && !$("apOverlay").hidden) apercuFermer(); });
 function toast(msg){ const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2400); }
 
 /* =====================================================================
