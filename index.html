@@ -2605,11 +2605,11 @@ function propLigne(it){
   const minTxt = (/(\d+)\s*(?:j|jours?)\b[^,;)]*min/i.exec(String(m.cpf || "")) || [])[1];
   const minJ = Math.max(Number(f.cpfMinJours) || 0, alt ? Number(alt.f.cpfMinJours) || 0 : 0, Number(minTxt) || 0);
   const sep = parcours && cpfOk(m.cpf) && certsModules(f) ? cpfAlt(m.titre) : null;
-  if(sep && it.type === "cpf") return { it, f, m, d, parcours, sess, prix, auto, perso, base, remise, jours, minJ, eligible: true,
+  if(sep && it.type === "cpf") return { it, f, m, d, parcours, sess, prix, auto, pref: pref && !perso, perso, base, remise, jours, minJ, eligible: true,
     certKey: "f:" + sep.f.id, certNom: "Certification " + nomCertAlt(m.titre, sep), certPrix: Number(sep.f.tarifCertification) || 0 };
-  if(alt && it.type === "cpf") return { it, f, m, d, parcours, sess, prix, auto, perso, base, remise, jours, minJ, eligible: true,
+  if(alt && it.type === "cpf") return { it, f, m, d, parcours, sess, prix, auto, pref: pref && !perso, perso, base, remise, jours, minJ, eligible: true,
     certKey: "f:" + alt.f.id, certNom: "Certification " + nomCertAlt(m.titre, alt), certPrix: Number(alt.f.tarifCertification) || 0 };
-  return { it, f, m, d, parcours, sess, prix, auto, perso, base, remise, jours, minJ, eligible: cpfOk(m.cpf) || !!alt,
+  return { it, f, m, d, parcours, sess, prix, auto, pref: pref && !perso, perso, base, remise, jours, minJ, eligible: cpfOk(m.cpf) || !!alt,
     certKey: parcours ? (f.certification ? "c:" + f.certification : "d:" + f.domaine) : "f:" + f.id,
     certNom: parcours && f.certification ? "Certification " + f.certification : parcours ? (String(d.certification || "").split(":")[0].trim() || "Certification " + (d.nom || "")) : "Certification " + (f.certification && !/venir/i.test(f.certification) ? nomCertAlt(m.titre, { f }) : nomCert(f.certification)),
     certPrix: Number(f.tarifCertification) || 0 };
@@ -2692,7 +2692,7 @@ function renderProp(){
   bar.innerHTML = `<div class="pb-row"><b>Proposition</b><span class="pb-fin" role="group" aria-label="Financement"><button type="button" data-pfin="cpf" class="${prop.fin !== "ent" ? "on" : ""}" aria-pressed="${prop.fin !== "ent"}">CPF</button><button type="button" data-pfin="ent" class="${prop.fin === "ent" ? "on" : ""}" aria-pressed="${prop.fin === "ent"}">Entreprise / OPCO</button></span>${r.ent && prop.items.some(it => { const l = propLigne(it); return l && l.eligible && l.certPrix; }) ? `<label class="pb-cert"><input type="checkbox" id="propCertEnt"${prop.certEnt ? " checked" : ""}> Inclure la certification</label>` : ""}<span>${n} formation${n>1?"s":""}${r.jours ? ` · ${r.jours} jour${r.jours>1?"s":""}` : ""}</span>${r.totalCpf ? `<span>Dossier CPF ${eur(r.totalCpf)}</span>` : ""}<span class="pb-charge">${r.cpf.length ? "À charge" : "Total"} ${eur(r.charge)}</span>
       <button type="button" class="btn small icb c-bleu${prop.ouvert ? " on" : ""}" id="propOpen" title="${prop.ouvert ? "Masquer le détail" : "Voir le détail"}" aria-label="${prop.ouvert ? "Masquer le détail" : "Voir le détail"}">${ic("loupe")}</button><button type="button" class="btn small icb c-noir" id="propReset" title="Réinitialiser la proposition" aria-label="Réinitialiser la proposition">${ic("trash")}</button><button type="button" class="btn small icb c-vert${prop.mail ? " on" : ""}" id="propMail" title="${prop.mail ? "Fermer l'e-mail" : "Préparer l'e-mail"}" aria-label="${prop.mail ? "Fermer l'e-mail" : "Préparer l'e-mail"}">${ic("mail")}</button><button type="button" class="btn primary small" id="propWord"><svg class="ic ic-g" viewBox="0 0 24 24" aria-hidden="true">${ICONS.doc}</svg>Générer le document Word</button></div>
     ${prop.mail ? mailHtml() : ""}
-    ${prop.ouvert ? `<div id="propPanel">${prop.items.some(it => { const x = propContexte(it); return x && x.m && Number(x.m.tarifParcours) > 0; }) ? `<label class="pt-pref"><input type="checkbox" id="propPref"${prop.pref !== false ? " checked" : ""}> Appliquer le <b>tarif préférentiel</b> (parcours ou plusieurs formations)</label>` : ""}<table class="pt"><thead><tr><th>Domaine</th><th>Formation</th><th>Date retenue</th><th>Financement</th><th class="num">Remise</th><th class="num">Tarif</th><th></th></tr></thead><tbody>
+    ${prop.ouvert ? `<div id="propPanel">${prop.items.some(it => { const x = propContexte(it); return x && x.m && Number(x.m.tarifParcours) > 0; }) ? `<label class="pt-pref"><input type="checkbox" id="propPref"${prop.pref !== false ? " checked" : ""}> Appliquer le <b>tarif parcours</b> (plusieurs modules)</label>` : ""}<table class="pt"><thead><tr><th>Domaine</th><th>Formation</th><th>Date retenue</th><th>Financement</th><th class="num">Remise</th><th class="num">Tarif</th><th></th></tr></thead><tbody>
       ${r.lignes.map((l, i) => ligne(l, prop.items.indexOf(l.src || l.it))).join("")}
       ${r.ent ? "" : r.certs.map(c => tot(`${esc(c.nom)} <button type="button" class="btn small pt-sc" data-sanscert="${esc(c.key)}" title="Passe les modules de ce parcours en hors CPF : la certification n'est plus facturée">Retirer (pas de financement CPF)</button>`, eur(c.prix))).join("")}
       ${r.ent ? r.certs.map(c => tot(esc(c.nom), eur(c.prix))).join("") : ""}
@@ -2743,6 +2743,7 @@ function chargerDocx(){
   return docxLib;
 }
 /* notes de bas de tableau (CPF) : mêmes textes dans le document Word et dans le tableau de l'e-mail */
+const MENTION_PARCOURS = "¹ Tarif parcours : tarif préférentiel appliqué aux formations suivies dans le cadre d'un parcours de plusieurs modules.";
 const NOTES_DEF = [
   ["* Pourquoi une certification ? Le CPF ne finance que des formations préparant à une certification enregistrée auprès de France Compétences. Le passage de la certification est donc une condition du financement, et non une option : c'est elle qui rend le parcours éligible.", false],
   ["** La participation forfaitaire obligatoire", true],
@@ -2767,9 +2768,9 @@ async function propWord(){
     cell(para(run("Domaine", { bold: true }), { alignment: AlignmentType.CENTER }), shade(BLEU)),
     cell(para(run("Lien vers les programmes", { bold: true }), { alignment: AlignmentType.CENTER }), shade(BLEU)),
     cell([para(run("Dates", { bold: true }), { alignment: AlignmentType.CENTER }), para(run("(d'autres dates possibles sur les programmes)", { size: 16 }), { alignment: AlignmentType.CENTER })], shade(BLEU)) ]
-    .concat(avecHors ? [cell(para(run(avecCpf ? "Tarifs hors CPF" : "Tarif", { bold: true }), { alignment: AlignmentType.CENTER }), shade(BLEU))] : [])
-    .concat(avecCpf ? [cell(para(run("Tarifs préférentiels CPF", { bold: true }), { alignment: AlignmentType.CENTER }), shade(BLEU))] : []) });
-  const prixPara = l => [para(run(eur(l.prix)), { alignment: AlignmentType.CENTER })]; /* pas de % de remise dans le document client */
+    .concat(avecHors ? [cell(para(run(avecCpf ? "Montant hors CPF" : "Tarif", { bold: true }), { alignment: AlignmentType.CENTER }), shade(BLEU))] : [])
+    .concat(avecCpf ? [cell(para(run("Montant éligible CPF", { bold: true }), { alignment: AlignmentType.CENTER }), shade(BLEU))] : []) });
+  const prixPara = l => [para(run(eur(l.prix)), { alignment: AlignmentType.CENTER })].concat(l.pref ? [para(run("tarif parcours ¹", { size: 16, italics: true }), { alignment: AlignmentType.CENTER })] : []); /* pas de % de remise dans le document client */
   const prixCells = l => (avecHors ? [cell(l && l.it.type !== "cpf" ? prixPara(l) : para(run("")))] : [])
     .concat(avecCpf ? [cell(l && l.it.type === "cpf" ? prixPara(l) : para(run("")), shade(VERT))] : []);
   const lignes = r.lignes.map(l => {
@@ -2806,6 +2807,7 @@ async function propWord(){
       para(run(""), { spacing: { after: 120 } }),
       table,
       para(run(""), { spacing: { after: 160 } }),
+      ...(r.lignes.some(l => l.pref) ? [para(run(MENTION_PARCOURS, { size: 16 }), { spacing: { after: 60 } })] : []),
       ...(r.ent ? [para(run("TVA non applicable, art. 261-4-4° du CGI", { italics: true, size: 18 }), { spacing: { after: 80 } })] : []),
       ...(avecCpf ? NOTES_CPF().map(([t, g]) => note(t, g)) : [note("")])
     ] }] });
@@ -3123,7 +3125,8 @@ function devisTable(){
   const th = t => `<th style="${B};background:#84CCEC;text-align:center">${t}</th>`;
   const td = (t, x) => `<td style="${B};${x || ""}">${t}</td>`;
   const nbCol = 3 + (H ? 1 : 0) + (C ? 1 : 0);
-  const rows = r.lignes.map(l => { const u = safeUrl(l.m.lien); return `<tr>${td(`<b>${esc(l.d.nom || "")}</b>`)}${td(u ? `<a href="${esc(u)}" style="color:#2E74B5">${esc(l.m.titre)}</a>` : esc(l.m.titre))}${td(`<b style="color:#2E74B5">${esc(l.it.session || "à définir")}</b>`, "background:#DAE9F7")}${H ? td(l.it.type !== "cpf" ? eur(l.prix) : "", "text-align:center") : ""}${C ? td(l.it.type === "cpf" ? eur(l.prix) : "", "text-align:center;background:#B7D3C8") : ""}</tr>`; });
+  const px = l => eur(l.prix) + (l.pref ? `<br><i style="font-size:11px;color:#555">tarif parcours ¹</i>` : "");
+  const rows = r.lignes.map(l => { const u = safeUrl(l.m.lien); return `<tr>${td(`<b>${esc(l.d.nom || "")}</b>`)}${td(u ? `<a href="${esc(u)}" style="color:#2E74B5">${esc(l.m.titre)}</a>` : esc(l.m.titre))}${td(`<b style="color:#2E74B5">${esc(l.it.session || "à définir")}</b>`, "background:#DAE9F7")}${H ? td(l.it.type !== "cpf" ? px(l) : "", "text-align:center") : ""}${C ? td(l.it.type === "cpf" ? px(l) : "", "text-align:center;background:#B7D3C8") : ""}</tr>`; });
   const tot = (lab, val, fond, gras) => `<tr><td colspan="${nbCol - 1}" style="${B};text-align:right;${fond ? "background:" + fond + ";" : ""}${gras ? "font-weight:bold" : ""}">${lab}</td><td style="${B};text-align:center;${fond ? "background:" + fond + ";" : ""}${gras ? "font-weight:bold" : ""}">${val}</td></tr>`;
   const T = [];
   r.certs.forEach(c => T.push([c.nom + (r.ent ? "" : " *"), eur(c.prix)]));
@@ -3132,10 +3135,10 @@ function devisTable(){
   if(H && C) T.push(["Total formation hors CPF", eur(r.totalHors), "#DAE9F7", 1]);
   T.push([C ? "Total à votre charge" : "Total", eur(r.charge), "#84CCEC", 1]);
   if(r.jours) T.push(["Nombre de jours de formation", String(r.jours), "#DAE9F7", 1]);
-  const html = `<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;border:1px solid #1F3864;max-width:720px"><tr>${th("Domaine")}${th("Formation (lien vers le programme)")}${th("Dates")}${H ? th(C ? "Tarifs hors CPF" : "Tarif") : ""}${C ? th("Tarifs préférentiels CPF") : ""}</tr>${rows.join("")}${T.map(x => tot(esc(x[0]), esc(x[1]), x[2], x[3])).join("")}</table>`;
-  const notes = C ? NOTES_CPF() : [];
+  const html = `<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;border:1px solid #1F3864;max-width:720px"><tr>${th("Domaine")}${th("Formation (lien vers le programme)")}${th("Dates")}${H ? th(C ? "Montant hors CPF" : "Tarif") : ""}${C ? th("Montant éligible CPF") : ""}</tr>${rows.join("")}${T.map(x => tot(esc(x[0]), esc(x[1]), x[2], x[3])).join("")}</table>`;
+  const notes = (r.lignes.some(l => l.pref) ? [[MENTION_PARCOURS, false]] : []).concat(C ? NOTES_CPF() : []);
   const notesHtml = notes.length ? `<div style="margin-top:8px;max-width:720px">${notes.map(([t, g]) => `<p style="margin:0 0 6px;font-family:Calibri,Arial,sans-serif;font-size:11.5px;line-height:1.35;color:#555">${g ? `<b>${fmtLigne(t)}</b>` : fmtLigne(t)}</p>`).join("")}</div>` : "";
-  const txt = r.lignes.map(l => `– ${l.m.titre} · ${l.it.session || "dates à définir"}${C ? (l.it.type === "cpf" ? " · CPF" : " · hors CPF") : ""} · ${eur(l.prix)}`).concat(T.map(x => `${x[0]} : ${x[1]}`)).join("\n");
+  const txt = r.lignes.map(l => `– ${l.m.titre} · ${l.it.session || "dates à définir"}${C ? (l.it.type === "cpf" ? " · CPF" : " · hors CPF") : ""} · ${eur(l.prix)}${l.pref ? " (tarif parcours ¹)" : ""}`).concat(T.map(x => `${x[0]} : ${x[1]}`)).join("\n");
   return { html: html + notesHtml, txt: txt + (notes.length ? "\n\n" + notes.map(n => fmtTxt(n[0])).join("\n") : "") };
 }
 /* ===== Mise en forme légère des textes (modèles d'e-mail, notes, message) =====
