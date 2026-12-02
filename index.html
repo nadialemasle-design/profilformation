@@ -704,6 +704,12 @@ button .ic{pointer-events:none}
 .rt-ed{border:1.5px solid #9CC3E0;border-top:0;border-radius:0 0 12px 12px;background:#F7FAFD;padding:10px 12px;margin:-6px 0 8px;display:flex;flex-direction:column;gap:8px}
 .rt-ed .modrow{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:start}.rt-ed textarea{min-height:56px}
 .rt-ed-act{display:flex;gap:8px;align-items:center}
+.pb-fin{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface);flex:none}
+.pb-fin button{font:inherit;font-size:12px;font-weight:600;border:0;background:transparent;color:var(--muted);padding:4px 11px;cursor:pointer}
+.pb-fin button.on{background:var(--blue-ink,#1F3864);color:#fff}
+.pb-fin button[data-pfin="ent"].on{background:#6A4C93}
+.pb-cert{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;flex:none}
+.pt-fin.ent{display:inline-block;cursor:default;color:#6A4C93;border-color:#CDBDE3;background:#F5F0FB}
 .pt-pref{display:flex;align-items:center;gap:8px;margin:0 46px 6px auto;padding:6px 10px;border-radius:10px;background:#FFF8E1;border:1px solid #F2C94C;font-size:13px;color:#5C4A00;cursor:pointer;width:max-content}
 .icb[hidden]{display:none!important}.icb{display:inline-flex!important;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 6px!important;line-height:1}.icb.icb-txt{padding:0 10px!important;font-size:12.5px}.icb .ic{width:17px;height:17px;margin:0;pointer-events:none}
 .reset{border:none;background:none;color:#2A6F97;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px 2px;white-space:nowrap}.reset[hidden]{display:none}
@@ -1643,7 +1649,7 @@ $("detail").addEventListener("click", e => {
 });
 function toutReinitialiser(){ /* ↺ : repart de zéro, proposition (parcours sélectionnés) comprise */
   state.tous = true; state.cat = ""; state.q = ""; state.scope = "tous"; state.fid = ""; state.pid = ""; state.cpf = false; ouvertes.clear();
-  prop.items = []; prop.ouvert = false; prop.mail = false; prop.exonere = false; prop.pref = true;
+  prop.items = []; prop.ouvert = false; prop.mail = false; prop.exonere = false; prop.pref = true; prop.fin = "cpf"; prop.certEnt = false; MAILV.modele = "";
   try{ sessionStorage.removeItem("proposition-v1"); propSave(); }catch(err){}
   $("q").value = ""; domOuverts.clear();
   try{ renderConsult(); }catch(err){ console.error("↺ renderConsult", err); }
@@ -2542,8 +2548,8 @@ let PLAFOND_CPF = 1500, PARTICIPATION_CPF = 150; /* modifiables dans Gestion ›
 const prop = { items: [], exonere: false, ouvert: false, mail: false };
 /* la proposition dure le temps de l'onglet (sessionStorage) : on repart d'une page vide à chaque ouverture */
 try{ localStorage.removeItem("proposition-v1"); }catch(e){}
-try{ const x = JSON.parse(sessionStorage.getItem("proposition-v1") || "null"); if(x && Array.isArray(x.items)){ prop.items = x.items; prop.exonere = !!x.exonere; prop.pref = x.pref !== false; } }catch(e){}
-const propSave = () => { try{ sessionStorage.setItem("proposition-v1", JSON.stringify({ items: prop.items, exonere: prop.exonere, pref: prop.pref !== false })); }catch(e){} };
+try{ const x = JSON.parse(sessionStorage.getItem("proposition-v1") || "null"); if(x && Array.isArray(x.items)){ prop.items = x.items; prop.exonere = !!x.exonere; prop.pref = x.pref !== false; prop.fin = x.fin === "ent" ? "ent" : "cpf"; prop.certEnt = !!x.certEnt; } }catch(e){}
+const propSave = () => { try{ sessionStorage.setItem("proposition-v1", JSON.stringify({ items: prop.items, exonere: prop.exonere, pref: prop.pref !== false, fin: prop.fin === "ent" ? "ent" : "cpf", certEnt: !!prop.certEnt })); }catch(e){} };
 const rawFm = (fid, code) => { const f = (RAW.formations || []).find(x => x.id === fid); return f ? { f, m: (f.modules || []).find(y => y.code === code) } : null; };
 const propKey = m => norm(m.titre || "");
 const itemKey = (fid, code) => fid + "|" + code; /* une case = un module dans une formation ou un parcours précis */
@@ -2605,6 +2611,12 @@ function propCalcul(){
   Object.values(parCle).forEach(g => { const min = Math.max(...g.map(l => l.minJ || 0)); if(!min) return;
     const j = g.reduce((t, l) => t + jOf(l), 0);
     if(j < min) g.forEach(l => { l.it.type = "hors"; l.bloqueMin = { min, jours: j }; }); });
+  if(prop.fin === "ent"){ /* financement entreprise / OPCO : aucune mention du CPF, certification en option */
+    const certs = []; if(prop.certEnt) lignes.forEach(l => { if(l.it.type === "cpf" && l.certPrix && !certs.some(c => c.key === l.certKey)) certs.push({ key: l.certKey, nom: l.certNom, prix: l.certPrix }); });
+    lignes.forEach(l => { l.src = l.it; l.it = Object.assign({}, l.it, { type: "hors" }); delete l.bloqueMin; });
+    const totalHors = lignes.reduce((t, l) => t + l.prix, 0) + certs.reduce((t, c) => t + c.prix, 0), jours = lignes.reduce((t, l) => t + l.jours, 0);
+    return { ent: true, lignes, cpf: [], hors: lignes, certs, dossiers: [], resteCpf: 0, totalCpf: 0, priseEnCharge: 0, depassement: 0, totalHors, participation: 0, charge: totalHors, jours, parJour: jours ? Math.round(totalHors / jours) : 0 };
+  }
   const cpf = lignes.filter(l => l.it.type === "cpf"), hors = lignes.filter(l => l.it.type !== "cpf");
   const certs = []; cpf.forEach(l => { if(l.certPrix && !certs.some(c => c.key === l.certKey)) certs.push({ key: l.certKey, nom: l.certNom, prix: l.certPrix }); });
   /* un dossier CPF par certification : plafond et participation s'appliquent à chaque dossier */
@@ -2647,6 +2659,7 @@ document.addEventListener("change", e => {
   if(t){ prop.items[+t.dataset.type].type = t.value; propSave(); renderProp(); return; }
   if(ss){ prop.items[+ss.dataset.sess].session = ss.value; propSave(); renderProp(); renderDetail(); return; }
   if(e.target.id === "propExo"){ prop.exonere = e.target.checked; propSave(); renderProp(); }
+  if(e.target.id === "propCertEnt"){ prop.certEnt = e.target.checked; MAILV.texte = null; MAILV.html = null; propSave(); renderProp(); }
   if(e.target.id === "propPref"){ prop.pref = e.target.checked; propSave(); renderProp(); }
 });
 /* barre du bas + panneau récapitulatif */
@@ -2659,17 +2672,18 @@ function renderProp(){
   const r = propCalcul(), n = r.lignes.length;
   const ligne = (l, i) => `<tr><td>${esc(l.d.nom || "")}</td><td>${esc(l.m.titre)}</td>
     <td>${l.it.session ? esc(l.it.session) : `<span class="none">À la demande</span>`}</td>
-    <td>${l.bloqueMin ? `<span class="pt-fin non" title="CPF possible à partir de ${l.bloqueMin.min} jours : ce dossier en compte ${l.bloqueMin.jours}">Hors CPF<small class="pt-min">CPF dès ${l.bloqueMin.min} j</small></span>` : l.eligible ? `<button type="button" class="pt-fin" data-fin="${i}" title="Cliquer pour passer en ${l.it.type === "cpf" ? "hors CPF" : "CPF"}">${l.it.type === "cpf" ? "CPF" : "Hors CPF"}</button>` : `<span class="pt-fin non" title="Module non éligible au CPF${l.m.cpf ? " : " + esc(l.m.cpf) : ""}">Hors CPF</span>`}</td>
+    <td>${r.ent ? `<span class="pt-fin ent">Entreprise</span>` : l.bloqueMin ? `<span class="pt-fin non" title="CPF possible à partir de ${l.bloqueMin.min} jours : ce dossier en compte ${l.bloqueMin.jours}">Hors CPF<small class="pt-min">CPF dès ${l.bloqueMin.min} j</small></span>` : l.eligible ? `<button type="button" class="pt-fin" data-fin="${i}" title="Cliquer pour passer en ${l.it.type === "cpf" ? "hors CPF" : "CPF"}">${l.it.type === "cpf" ? "CPF" : "Hors CPF"}</button>` : `<span class="pt-fin non" title="Module non éligible au CPF${l.m.cpf ? " : " + esc(l.m.cpf) : ""}">Hors CPF</span>`}</td>
     <td class="num pt-rem" title="${l.base ? "Tarif plein : " + eur(l.base) : ""}">${l.remise ? "−" + l.remise + " %" : ""}</td>
     <td class="num"><input type="number" min="0" step="10" class="pt-prix" data-pprix="${i}" value="${l.prix}" aria-label="Tarif de ${esc(l.m.titre)}"> €${l.perso ? `<button type="button" class="pt-raz" data-pprixr="${i}" title="Revenir au tarif calculé (${eur(l.auto)})">↺</button>` : ""}</td>
     <td><button type="button" class="btn small danger" data-rmp="${i}" aria-label="Retirer">×</button></td></tr>`;
   const tot = (lab, v, cls) => `<tr class="${cls || ""}"><td colspan="5">${lab}</td><td class="num">${v}</td><td></td></tr>`;
-  bar.innerHTML = `<div class="pb-row"><b>Proposition</b><span>${n} formation${n>1?"s":""}${r.jours ? ` · ${r.jours} jour${r.jours>1?"s":""}` : ""}</span>${r.totalCpf ? `<span>Dossier CPF ${eur(r.totalCpf)}</span>` : ""}<span class="pb-charge">${r.cpf.length ? "À charge" : "Total"} ${eur(r.charge)}</span>
+  bar.innerHTML = `<div class="pb-row"><b>Proposition</b><span class="pb-fin" role="group" aria-label="Financement"><button type="button" data-pfin="cpf" class="${prop.fin !== "ent" ? "on" : ""}" aria-pressed="${prop.fin !== "ent"}">CPF</button><button type="button" data-pfin="ent" class="${prop.fin === "ent" ? "on" : ""}" aria-pressed="${prop.fin === "ent"}">Entreprise / OPCO</button></span>${r.ent && prop.items.some(it => { const l = propLigne(it); return l && l.eligible && l.certPrix; }) ? `<label class="pb-cert"><input type="checkbox" id="propCertEnt"${prop.certEnt ? " checked" : ""}> Inclure la certification</label>` : ""}<span>${n} formation${n>1?"s":""}${r.jours ? ` · ${r.jours} jour${r.jours>1?"s":""}` : ""}</span>${r.totalCpf ? `<span>Dossier CPF ${eur(r.totalCpf)}</span>` : ""}<span class="pb-charge">${r.cpf.length ? "À charge" : "Total"} ${eur(r.charge)}</span>
       <button type="button" class="btn small icb c-bleu${prop.ouvert ? " on" : ""}" id="propOpen" title="${prop.ouvert ? "Masquer le détail" : "Voir le détail"}" aria-label="${prop.ouvert ? "Masquer le détail" : "Voir le détail"}">${ic("loupe")}</button><button type="button" class="btn small icb c-noir" id="propReset" title="Réinitialiser la proposition" aria-label="Réinitialiser la proposition">${ic("trash")}</button><button type="button" class="btn small icb c-vert${prop.mail ? " on" : ""}" id="propMail" title="${prop.mail ? "Fermer l'e-mail" : "Préparer l'e-mail"}" aria-label="${prop.mail ? "Fermer l'e-mail" : "Préparer l'e-mail"}">${ic("mail")}</button><button type="button" class="btn primary small" id="propWord"><svg class="ic ic-g" viewBox="0 0 24 24" aria-hidden="true">${ICONS.doc}</svg>Générer le document Word</button></div>
     ${prop.mail ? mailHtml() : ""}
     ${prop.ouvert ? `<div id="propPanel">${prop.items.some(it => { const x = propContexte(it); return x && x.m && Number(x.m.tarifParcours) > 0; }) ? `<label class="pt-pref"><input type="checkbox" id="propPref"${prop.pref !== false ? " checked" : ""}> Appliquer le <b>tarif préférentiel</b> (parcours ou plusieurs formations)</label>` : ""}<table class="pt"><thead><tr><th>Domaine</th><th>Formation</th><th>Date retenue</th><th>Financement</th><th class="num">Remise</th><th class="num">Tarif</th><th></th></tr></thead><tbody>
-      ${r.lignes.map((l, i) => ligne(l, prop.items.indexOf(l.it))).join("")}
-      ${r.certs.map(c => tot(`${esc(c.nom)} <button type="button" class="btn small pt-sc" data-sanscert="${esc(c.key)}" title="Passe les modules de ce parcours en hors CPF : la certification n'est plus facturée">Retirer (pas de financement CPF)</button>`, eur(c.prix))).join("")}
+      ${r.lignes.map((l, i) => ligne(l, prop.items.indexOf(l.src || l.it))).join("")}
+      ${r.ent ? "" : r.certs.map(c => tot(`${esc(c.nom)} <button type="button" class="btn small pt-sc" data-sanscert="${esc(c.key)}" title="Passe les modules de ce parcours en hors CPF : la certification n'est plus facturée">Retirer (pas de financement CPF)</button>`, eur(c.prix))).join("")}
+      ${r.ent ? r.certs.map(c => tot(esc(c.nom), eur(c.prix))).join("") : ""}
       ${r.totalCpf ? tot(`<b>Total ${r.dossiers.length > 1 ? `des ${r.dossiers.length} dossiers CPF` : "dossier CPF"}</b>`, `<b>${eur(r.totalCpf)}</b>`, "st") + tot(`Prise en charge CPF (plafond ${eur(PLAFOND_CPF)}${r.dossiers.length > 1 ? " par dossier" : ""})`, eur(r.priseEnCharge)) + tot(`Reste à charge CPF <small>(participation forfaitaire de ${eur(PARTICIPATION_CPF)}${r.dossiers.length > 1 ? " par dossier" : ""} incluse)</small> <label class="exo"><input type="checkbox" id="propExo"${prop.exonere ? " checked" : ""}> exonéré(e) de la participation</label>`, eur(r.resteCpf)) : ""}
       ${r.totalHors && r.cpf.length ? tot("Total formation hors CPF", eur(r.totalHors), "st") : ""}
       ${tot(r.cpf.length ? "<b>Total à votre charge</b>" : "<b>Total</b>", `<b>${eur(r.charge)}</b>`, "tt")}
@@ -2682,8 +2696,11 @@ document.addEventListener("click", async e => {
   if(e.target.id === "propOpen"){ prop.ouvert = !prop.ouvert; if(prop.ouvert) prop.mail = false; renderProp(); return; }
   if(e.target.id === "propMail"){ prop.mail = !prop.mail; if(prop.mail){ prop.ouvert = false; MAILV.texte = null; MAILV.html = null; } renderProp(); return; }
   if(e.target.id === "propReset"){
-    prop.items = []; prop.ouvert = false; prop.exonere = false; prop.pref = true; propSave(); renderProp(); syncPropCtl(); toast("Proposition réinitialisée"); return;
+    prop.items = []; prop.ouvert = false; prop.exonere = false; prop.pref = true; prop.fin = "cpf"; prop.certEnt = false; MAILV.modele = ""; propSave(); renderProp(); syncPropCtl(); toast("Proposition réinitialisée"); return;
   }
+  const pf = e.target.closest("[data-pfin]"); if(pf){ const v = pf.dataset.pfin === "ent" ? "ent" : "cpf"; if(prop.fin !== v){ prop.fin = v;
+      const opco = mailAutres().some(m => m.id === "opco"); if(v === "ent" && opco && !MAILV.modele) MAILV.modele = "opco"; if(v === "cpf" && MAILV.modele === "opco") MAILV.modele = "";
+      MAILV.texte = null; MAILV.html = null; MAILV.cases = {}; propSave(); renderProp(); } return; }
   if(e.target.id === "propClear"){ prop.items = []; prop.ouvert = false; propSave(); renderProp(); syncPropCtl(); return; }
   const rz = e.target.closest("[data-pprixr]"); if(rz){ const it = prop.items[+rz.dataset.pprixr]; if(it){ delete it.prix; propSave(); renderProp(); } return; }
   const sc = e.target.closest("[data-sanscert]");
@@ -2696,7 +2713,7 @@ document.addEventListener("click", async e => {
 function propTexte(){
   const r = propCalcul(), sansCpf = !r.cpf.length, L = [["Domaine", "Formation", "Dates", "Financement", "Tarif"].join("\t")];
   r.lignes.forEach(l => L.push([l.d.nom || "", l.m.titre, l.it.session || "", l.it.type === "cpf" ? "CPF" : "Hors CPF", eur(l.prix) + (l.remise ? " (−" + l.remise + " %)" : "")].join("\t")));
-  r.certs.forEach(c => L.push(["", c.nom, "", "CPF", eur(c.prix)].join("\t")));
+  r.certs.forEach(c => L.push(["", c.nom, "", r.ent ? "" : "CPF", eur(c.prix)].join("\t")));
   if(r.totalCpf) L.push(["", "Total dossier CPF", "", "", eur(r.totalCpf)].join("\t"), ["", "Prise en charge CPF (plafond " + eur(PLAFOND_CPF) + ")", "", "", eur(r.priseEnCharge)].join("\t"));
   if(r.totalCpf) L.push(["", prop.exonere ? "Reste à charge CPF (exonéré(e))" : "Reste à charge CPF (participation de 150 € incluse)", "", "", eur(r.resteCpf)].join("\t"));
   if(r.totalHors && r.cpf.length) L.push(["", "Total formation hors CPF", "", "", eur(r.totalHors)].join("\t"));
@@ -2755,7 +2772,7 @@ async function propWord(){
     cell(para(run(lab, { bold: !!gras }), { alignment: AlignmentType.RIGHT }), Object.assign({ columnSpan: span }, fill ? shade(fill) : {})),
     cell(para(run(val, { bold: !!gras }), { alignment: AlignmentType.CENTER }), fill ? shade(fill) : {}) ] });
   const tots = [];
-  r.certs.forEach(c => tots.push(ligneTot(c.nom + " *", eur(c.prix))));
+  r.certs.forEach(c => tots.push(ligneTot(c.nom + (r.ent ? "" : " *"), eur(c.prix))));
   const nd = r.dossiers.length;
   if(avecCpf){ tots.push(ligneTot(nd > 1 ? `Total des ${nd} dossiers CPF` : "Total dossier CPF", eur(r.totalCpf), BLEU, true), ligneTot(`Prise en charge CPF (plafond ${eur(PLAFOND_CPF)}${nd > 1 ? " par dossier" : ""}, dans la limite de vos droits)`, eur(r.priseEnCharge), VERT),
       ligneTot(prop.exonere ? "Reste à charge CPF (exonéré(e) de la participation forfaitaire)" : `Reste à charge CPF, participation forfaitaire obligatoire de ${eur(PARTICIPATION_CPF)}${nd > 1 ? " par dossier" : ""} incluse **`, eur(r.resteCpf))); }
@@ -2777,6 +2794,7 @@ async function propWord(){
       para(run(""), { spacing: { after: 120 } }),
       table,
       para(run(""), { spacing: { after: 160 } }),
+      ...(r.ent ? [para(run("TVA non applicable, art. 261-4-4° du CGI", { italics: true, size: 18 }), { spacing: { after: 80 } })] : []),
       ...(avecCpf ? NOTES_CPF().map(([t, g]) => note(t, g)) : [note("")])
     ] }] });
   const blob = await Packer.toBlob(doc), nom = "Proposition-formation-" + new Date().toISOString().slice(0, 10) + ".docx";
@@ -3096,7 +3114,7 @@ function devisTable(){
   const rows = r.lignes.map(l => { const u = safeUrl(l.m.lien); return `<tr>${td(`<b>${esc(l.d.nom || "")}</b>`)}${td(u ? `<a href="${esc(u)}" style="color:#2E74B5">${esc(l.m.titre)}</a>` : esc(l.m.titre))}${td(`<b style="color:#2E74B5">${esc(l.it.session || "à définir")}</b>`, "background:#DAE9F7")}${H ? td(l.it.type !== "cpf" ? eur(l.prix) : "", "text-align:center") : ""}${C ? td(l.it.type === "cpf" ? eur(l.prix) : "", "text-align:center;background:#B7D3C8") : ""}</tr>`; });
   const tot = (lab, val, fond, gras) => `<tr><td colspan="${nbCol - 1}" style="${B};text-align:right;${fond ? "background:" + fond + ";" : ""}${gras ? "font-weight:bold" : ""}">${lab}</td><td style="${B};text-align:center;${fond ? "background:" + fond + ";" : ""}${gras ? "font-weight:bold" : ""}">${val}</td></tr>`;
   const T = [];
-  r.certs.forEach(c => T.push([c.nom + " *", eur(c.prix)]));
+  r.certs.forEach(c => T.push([c.nom + (r.ent ? "" : " *"), eur(c.prix)]));
   if(C) T.push([nd > 1 ? `Total des ${nd} dossiers CPF` : "Total dossier CPF", eur(r.totalCpf), "#84CCEC", 1], [`Prise en charge CPF (plafond ${eur(PLAFOND_CPF)}${nd > 1 ? " par dossier" : ""}, dans la limite de vos droits)`, eur(r.priseEnCharge), "#B7D3C8"],
     [prop.exonere ? "Reste à charge CPF (exonéré(e) de la participation forfaitaire)" : `Reste à charge CPF, participation forfaitaire obligatoire de ${eur(PARTICIPATION_CPF)}${nd > 1 ? " par dossier" : ""} incluse **`, eur(r.resteCpf)]);
   if(H && C) T.push(["Total formation hors CPF", eur(r.totalHors), "#DAE9F7", 1]);
@@ -3212,7 +3230,7 @@ function mailCompose(cfg, r, V, p){
   const nomL = nomLigne, ligneF = l => `– ${nomL(l)}${l.it.session ? " – " + l.it.session : ""}`, F = [];
   const jr = r.jours ? ` (${r.jours} jour${r.jours > 1 ? "s" : ""})` : "";
   if(r.cpf.length){ F.push(r.hors.length ? "Formations financées par votre CPF :" : `Votre parcours${jr} :`); r.cpf.forEach(l => F.push(ligneF(l))); r.certs.forEach(c => F.push("– " + (/^certification/i.test(c.nom) ? c.nom : "Certification " + c.nom))); }
-  if(r.hors.length){ if(F.length) F.push(""); F.push(r.cpf.length ? "Formations hors CPF :" : `Votre programme de formation${jr} :`); r.hors.forEach(l => F.push(ligneF(l))); }
+  if(r.hors.length){ if(F.length) F.push(""); F.push(r.cpf.length ? "Formations hors CPF :" : `Votre programme de formation${jr} :`); r.hors.forEach(l => F.push(ligneF(l))); if(r.ent) r.certs.forEach(c => F.push("– " + (/^certification/i.test(c.nom) ? c.nom : "Certification " + c.nom))); }
   const besoin = p && p.besoin && r.lignes.some(l => l.f.domaine === p.domaine) ? p.besoin.replace(/^./, c => c.toLowerCase()).replace(/\.$/, "") : "";
   const coch = casesVisibles(cfg, r).filter(c => caseCochee(c, V) && c.phrase);
   const pj = coch.length ? `Vous trouverez ci-joint ${listeEt(coch.map(c => c.phrase.trim()))}${r.cpf.length && r.hors.length && coch.every(c => c.cond === "hors") ? " pour les formations hors CPF" : ""}.` : "";
