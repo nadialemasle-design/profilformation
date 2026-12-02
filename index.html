@@ -710,6 +710,7 @@ button .ic{pointer-events:none}
 .pb-fin button[data-pfin="ent"].on{background:#6A4C93}
 .pb-cert{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;flex:none}
 .pt-fin.ent{display:inline-block;cursor:default;color:#6A4C93;border-color:#CDBDE3;background:#F5F0FB}
+.adm-catdom{color:#12343F !important}.adm-catdom small{font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)}
 .pt-interne{color:var(--muted);font-weight:400}
 .pt-pref{display:flex;align-items:center;gap:8px;margin:0 46px 6px auto;padding:6px 10px;border-radius:10px;background:#FFF8E1;border:1px solid #F2C94C;font-size:13px;color:#5C4A00;cursor:pointer;width:max-content}
 .icb[hidden]{display:none!important}.icb{display:inline-flex!important;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 6px!important;line-height:1}.icb.icb-txt{padding:0 10px!important;font-size:12.5px}.icb .ic{width:17px;height:17px;margin:0;pointer-events:none}
@@ -1013,7 +1014,7 @@ details.fo-det[open]>summary{background:#12343F !important;color:#fff !important
     </div>
     <div class="adm-grid">
       <div class="adm-side"><div class="adm-search" id="admSearch" hidden>
-        <input type="search" class="inp" id="admQ" placeholder="Rechercher (mot-clé)…" aria-label="Rechercher dans la liste">
+        <input type="search" class="inp" id="admQ" placeholder="Rechercher dans tous les domaines…" aria-label="Rechercher dans tous les domaines">
         <button type="button" class="btn small icb" id="admQx" title="Réinitialiser la recherche" aria-label="Réinitialiser la recherche"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button></div>
       <div class="adm-list" id="admList"></div></div>
       <div id="admForm"></div>
@@ -1736,6 +1737,12 @@ function admAutres(q, fn, liste){
   const autres = DOMAINES.filter(o => o.id !== adm.dom).map(o => ({ o, n: liste(o).filter(x => admMatch(fn(x), q)).length })).filter(x => x.n);
   return autres.length ? `<div class="adm-autres">Aussi dans : ${autres.map(x => `<button type="button" class="adm-dg" data-admdom="${esc(x.o.id)}">${esc(x.o.nom)} (${x.n})</button>`).join(" ")}</div>` : "";
 }
+/* recherche dans tous les domaines : résultats groupés par domaine, le domaine affiché en premier */
+function admTous(q, fn, liste, item){
+  const groupes = DOMAINES.slice().sort((a, b) => (b.id === adm.dom) - (a.id === adm.dom)).map(o => ({ o, l: liste(o).filter(x => admMatch(fn(x), q)) })).filter(g => g.l.length);
+  const n = groupes.reduce((t, g) => t + g.l.length, 0);
+  return `<p class="adm-cnt">${n} résultat${n > 1 ? "s" : ""}${groupes.length > 1 ? ` dans ${groupes.length} domaines` : ""}</p>` + (n ? groupes.map(g => `<div class="adm-cat adm-catdom">${esc(g.o.nom)}${g.o.id === adm.dom ? " <small>(domaine affiché)</small>" : ""}</div>` + g.l.map(x => item(g.o, x)).join("")).join("") : `<p class="none">Aucun résultat, dans aucun domaine.</p>`);
+}
 $("admQ").addEventListener("input", e => { adm.q = e.target.value; renderAdmList(); });
 $("admQx").addEventListener("click", () => { adm.q = ""; $("admQ").value = ""; renderAdmList(); $("admQ").focus(); });
 document.addEventListener("click", e => { const b = e.target.closest("[data-admdom]"); if(!b) return; adm.dom = b.dataset.admdom; adm.sel = null; $("admDom").value = adm.dom; renderAdmin(true); });
@@ -1757,16 +1764,18 @@ function renderAdmList(){
     return;
   }
   if(adm.tab === "formations"){
-    const lf = q ? d.formations.filter(f => admMatch(admTexteF(f), q)) : d.formations;
-    el.innerHTML = `<button type="button" class="btn add" data-new="1">+ Nouvelle formation ou parcours</button>`
-      + (q ? `<p class="adm-cnt">${lf.length} résultat${lf.length > 1 ? "s" : ""} dans ce domaine</p>` + admAutres(q, admTexteF, o => o.formations) : "") + lf.map(f => {
+    const itemF = (o, f) => { const n = o.profils.filter(p => p.parcours[f.id]).length;
+      return `<button type="button" class="adm-item" data-sel="${esc(f.id)}"${o.id !== adm.dom ? ` data-seldom="${esc(o.id)}"` : ""} aria-pressed="${adm.sel===f.id && o.id === adm.dom}"><b>${esc(f.nom)}</b><small>${esc(f.duree)} · ${Object.keys(f.modules).length} modules · ${n} profils</small></button>`; };
+    if(q){ el.innerHTML = `<button type="button" class="btn add" data-new="1">+ Nouvelle formation ou parcours</button>` + admTous(q, admTexteF, o => o.formations, itemF); return; }
+    const lf = d.formations;
+    el.innerHTML = `<button type="button" class="btn add" data-new="1">+ Nouvelle formation ou parcours</button>` + lf.map(f => {
       const n = d.profils.filter(p => p.parcours[f.id]).length;
       return `<button type="button" class="adm-item" data-sel="${esc(f.id)}" aria-pressed="${adm.sel===f.id}"><b>${esc(f.nom)}</b><small>${esc(f.duree)} · ${Object.keys(f.modules).length} modules · ${n} profils</small></button>`;
     }).join("");
     return;
   }
   let html = `<button type="button" class="btn add" data-new="1">+ Nouveau sous-profil</button>`;
-  if(q){ const n = d.profils.filter(p => admMatch(admTexteP(p), q)).length; html += `<p class="adm-cnt">${n} résultat${n > 1 ? "s" : ""} dans ce domaine</p>` + admAutres(q, admTexteP, o => o.profils); }
+  if(q){ el.innerHTML = html + admTous(q, admTexteP, o => o.profils, (o, p) => `<button type="button" class="adm-item" data-sel="${esc(p.id)}"${o.id !== adm.dom ? ` data-seldom="${esc(o.id)}"` : ""} aria-pressed="${adm.sel===p.id && o.id === adm.dom}"><b>${esc(p.nom)}</b><small>${esc(p.categories.join(" · "))}</small></button>`); return; }
   domCats(d).forEach(c => {
     const l = d.profils.filter(p => p.categories.includes(c) && (!q || admMatch(admTexteP(p), q))); if(!l.length) return;
     html += `<div class="adm-cat">${esc(c)}</div>` + l.map(p => `<button type="button" class="adm-item" data-sel="${esc(p.id)}" aria-pressed="${adm.sel===p.id}"><b>${esc(p.nom)}</b><small>${Object.keys(p.parcours).length} parcours${p.categories.length > 1 ? ` · ${p.categories.length} catégories` : ""}</small></button>`).join("");
@@ -1802,7 +1811,9 @@ $("admTabs").addEventListener("click", e => {
 $("admNewDom").addEventListener("click", () => { adm.tab = "domaine"; adm.sel = "new"; renderAdmin(false); renderAdmForm(); });
 $("admList").addEventListener("click", e => {
   const n = e.target.closest("[data-new]"); if(n){ adm.sel = "new"; renderAdmList(); renderAdmForm(); return; }
-  const b = e.target.closest("[data-sel]"); if(!b) return; adm.sel = b.dataset.sel; renderAdmList(); renderAdmForm();
+  const b = e.target.closest("[data-sel]"); if(!b) return;
+  if(b.dataset.seldom && b.dataset.seldom !== adm.dom){ adm.dom = b.dataset.seldom; adm.sel = b.dataset.sel; $("admDom").value = adm.dom; renderAdmin(true); return; }
+  adm.sel = b.dataset.sel; renderAdmList(); renderAdmForm();
 });
 
 const field = (label, html, full) => `<label class="field${full?" full":""}">${label}${html}</label>`;
