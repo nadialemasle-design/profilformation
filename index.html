@@ -812,6 +812,17 @@ button.acc-st{cursor:pointer}button.acc-st:hover{border-color:var(--teal);backgr
 #admin.adm-large .adm-grid{grid-template-columns:1fr !important}#admin.adm-large .adm-list{display:none}
 .mod-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(320px,1fr);gap:18px;align-items:start}
 .mod-side{position:sticky;top:12px}
+.mod-tabs{display:flex;gap:4px;margin:0 0 -1px;padding-left:6px;flex-wrap:wrap}.mod-tabs button{font:inherit;font-size:13px;font-weight:700;border:1px solid #CFE6F7;border-bottom:none;background:#F4F9FC;color:#2A6F97;border-radius:10px 10px 0 0;padding:7px 14px;cursor:pointer}
+.mod-tabs button[aria-selected="true"]{background:#fff;color:#12343F;box-shadow:inset 0 3px 0 var(--teal)}.mod-tabs small{font-weight:700;background:#E6F2FB;border-radius:999px;padding:0 6px;margin-left:3px;color:#2A6F97}
+.mod-verif{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#FFF4E5;border:1px solid #F2B45C;color:#5C3A00;font-size:13px}.mod-verif ul{margin:6px 0 0;padding-left:18px}.mod-verif li{margin:3px 0}
+.mod-verif.ok{background:#EAF7F0;border-color:#9ED5B5;color:#1E5B3A}
+.mod-fix{font:inherit;font-size:12px;font-weight:700;border:1px solid #F2B45C;background:#fff;border-radius:999px;padding:1px 9px;margin-left:6px;cursor:pointer;color:#5C3A00}
+.mod-warn{font-size:11px;font-weight:800;color:#B25E00;background:#FFF4E5;border-radius:999px;padding:0 6px;margin-left:4px}
+select.cond-cpf{background:#E8F1FF !important;border-color:#8FB4F0 !important;color:#1A4C9C !important}select.cond-horsseul{background:#F5F0FB !important;border-color:#CDBDE3 !important;color:#5A3D85 !important}select.cond-hors{background:#FFF8E1 !important;border-color:#F2C94C !important;color:#5C4A00 !important}
+.mod-caches{margin-top:10px;padding-top:8px;border-top:1px dashed #DCE6EC;font-size:12px;color:#6b7c85;font-family:inherit}
+.mod-caches span{font-size:11px;border-radius:999px;padding:0 6px}.mod-caches .cond-cpf{background:#E8F1FF;color:#1A4C9C}.mod-caches .cond-horsseul{background:#F5F0FB;color:#5A3D85}.mod-caches .cond-hors{background:#FFF8E1;color:#5C4A00}
+.mod-etat{margin:6px 0 0;text-align:right;font-size:12.5px;font-weight:700;color:#1E7A4C}.mod-etat.dirty{color:#B25E00}
+.mod-split{font-size:15px !important;padding:0 7px !important}
 .mod-card{margin-bottom:16px}.mod-card h2{font-size:12px;letter-spacing:.07em;text-transform:uppercase;display:flex;align-items:center;gap:8px}.mod-card h2:before{content:"";width:14px;height:3px;background:var(--teal);border-radius:2px}
 .mod-reps{font-size:12px;color:#55707a;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .mod-tag{font:inherit;background:var(--teal-clair);border:1px solid var(--teal);border-radius:6px;padding:1px 6px;font-weight:700;font-size:12px;color:#12343F;cursor:pointer}
@@ -3253,10 +3264,39 @@ const modExemple = () => { /* propositions d'exemple pour l'aperçu */
   const a = l("IA générative débutant", 420, "15 janvier 2027"), b = l("Parcours Réseaux & vidéo", 1750, "29 janvier 2027");
   return { hors: { lignes: [a], hors: [a], cpf: [], certs: [], jours: 1 }, cpf: { lignes: [b], hors: [], cpf: [b], certs: [{ nom: "Certification RS7643", prix: 330 }], jours: 5 }, mixte: { lignes: [b, a], hors: [a], cpf: [b], certs: [{ nom: "Certification RS7643", prix: 330 }], jours: 6 } };
 };
+const MOD_PEEK = () => MOD ? { blocs: MOD.blocs, cases: MOD.cases } : (MOD_CUR ? MODA.autres.find(x => x.id === MOD_CUR) : MODA.std) || {};
+let MOD_TAB = "msg"; /* sous-onglet de l'éditeur : msg, pj, bi, cpf */
+const CONDS_C = { toujours: "Toujours", cpf: "Si CPF", hors: "Si hors CPF (même mixte)", horsseul: "Si aucun CPF" };
+const RX_CPF = /\bCPF\b|compte\s+formation|moncompteformation|franceconnect|participation forfaitaire/i;
+/* contrôle d'un modèle : textes qui parlent du CPF mais s'affichent aussi dans une proposition sans CPF (entreprise, OPCO) */
+function modProblemes(m){
+  const P = [];
+  (m.blocs || []).forEach((b, i) => { if(b.actif === false) return; const c = b.cond || "toujours";
+    if((c === "toujours" || c === "hors" || c === "horsseul") && RX_CPF.test(String(b.texte || "").replace(/\{lien CPF\}/gi, "CPF")))
+      P.push({ type: "bloc", i, nom: b.titre || "Bloc " + (i + 1), cond: c }); });
+  (m.cases || []).forEach((x, i) => { const c = x.cond || "toujours"; if((c === "toujours" || c === "hors" || c === "horsseul") && RX_CPF.test((x.libelle || "") + " " + (x.phrase || ""))) P.push({ type: "case", i, nom: x.libelle || "Case " + (i + 1), cond: c }); });
+  return P;
+}
+function modCachesHtml(ex){ /* blocs non affichés dans l'exemple choisi */
+  const r = modExemple()[ex], k = (MOD.blocs || []).filter(b => b.actif !== false && !condOk(b.cond || "toujours", r)), off = (MOD.blocs || []).filter(b => b.actif === false);
+  return (k.length || off.length) ? `<div class="mod-caches">${k.length ? `Non affiché dans cet exemple : ${k.map(b => `<b>${esc(b.titre || "bloc")}</b> <span class="cond-${esc(b.cond)}">${esc(CONDS_C[b.cond] || "")}</span>`).join(", ")}` : ""}${off.length ? `${k.length ? "<br>" : ""}Désactivé : ${off.map(b => `<b>${esc(b.titre || "bloc")}</b>`).join(", ")}` : ""}</div>` : "";
+}
+function modEtat(){ const z = $("modEtat"); if(!z) return; const d = $("admForm") && $("admForm").dataset.dirty; z.className = "mod-etat" + (d ? " dirty" : ""); z.textContent = d ? "● Modifications non enregistrées" : "✓ Tout est enregistré"; }
+function modVerifMaj(){ /* bandeau de contrôle et alerte sur la puce du modèle affiché, à chaque modification */
+  const z = $("modVerif"); if(!z || !MOD) return;
+  document.querySelectorAll("#admForm select[data-mbk=cond], #admForm select[data-mck=cond]").forEach(x => { x.className = x.className.replace(/\bcond-\S+/g, "").trim() + " cond-" + x.value; });
+  const pb = modProblemes(MOD);
+  const h = pb.length ? `<div class="mod-verif"><b>⚠ ${pb.length} point${pb.length > 1 ? "s" : ""} à vérifier</b> : ${pb.length > 1 ? "ces textes parlent" : "ce texte parle"} du CPF mais ${pb.length > 1 ? "s'affichent" : "s'affiche"} aussi dans une proposition <b>sans CPF</b> (entreprise, OPCO).
+      <ul>${pb.map(x => `<li>${x.type === "bloc" ? "Bloc" : "Case pièce jointe"} <b>${esc(x.nom)}</b> · affiché « ${esc(CONDS_C[x.cond])} » <button type="button" class="mod-fix" data-modfix="${x.type}:${x.i}">Afficher seulement si CPF</button></li>`).join("")}</ul></div>`
+    : `<div class="mod-verif ok">✓ Aucun texte CPF ne s'affiche dans une proposition sans CPF.</div>`;
+  if(z.dataset.h !== h){ z.innerHTML = h; z.dataset.h = h; } /* pas de réécriture inutile : le bouton reste cliquable */
+  const ch = document.querySelector(`[data-modcur="${CSS.escape(MOD_CUR)}"]`); if(ch){ const w = ch.querySelector(".mod-warn"), nb = pb.length ? String(pb.length) : ""; if((w ? w.dataset.n : "") === nb) return; if(w) w.remove(); if(pb.length) ch.insertAdjacentHTML("beforeend", ` <span class="mod-warn" data-n="${pb.length}" title="points à vérifier">⚠ ${pb.length}</span>`); }
+}
 function modApercu(){
   const z = $("modPrev"); if(!z || !MOD) return; const ex = modExemple()[MOD.ex || "hors"];
   const corps = mailCompose(MOD, ex, { prenom: "Marie", lien: "https://www.moncompteformation.gouv.fr/…", cases: {} }, { besoin: "Acquérir une compétence recherchée et la prouver sur son CV.", domaine: "" });
-  z.innerHTML = `<div class="mod-obj">Objet : Votre proposition de formation – ${esc(ex.lignes.map(l => l.f.nom).join(" et "))}</div>` + corps.split(/\n{2,}/).map(b => b.trim() === MAIL_TAB ? `<div class="mod-tab">[ tableau récapitulatif : formations, dates, tarifs, totaux ]</div>` : fmtHtml(b)).join("") + (MOD.mentions && MOD.mentions.notes.length ? `<div class="mod-notes">${MOD.mentions.notes.filter(n => String(n[0]).trim()).map(n => `<p>${n[1] ? "<b>" : ""}${fmtLigne(String(n[0]).replace(/\{plafond\}/gi, eur(Number(MOD.mentions.plafond) || 0)).replace(/\{participation\}/gi, eur(Number(MOD.mentions.participation) || 0)))}${n[1] ? "</b>" : ""}</p>`).join("")}</div>` : "");
+  modEtat(); modVerifMaj();
+  z.innerHTML = `<div class="mod-obj">Objet : Votre proposition de formation – ${esc(ex.lignes.map(l => l.f.nom).join(" et "))}</div>` + corps.split(/\n{2,}/).map(b => b.trim() === MAIL_TAB ? `<div class="mod-tab">[ tableau récapitulatif : formations, dates, tarifs, totaux ]</div>` : fmtHtml(b)).join("") + (ex.cpf.length && MOD.mentions && MOD.mentions.notes.length ? `<div class="mod-notes">${MOD.mentions.notes.filter(n => String(n[0]).trim()).map(n => `<p>${n[1] ? "<b>" : ""}${fmtLigne(String(n[0]).replace(/\{plafond\}/gi, eur(Number(MOD.mentions.plafond) || 0)).replace(/\{participation\}/gi, eur(Number(MOD.mentions.participation) || 0)))}${n[1] ? "</b>" : ""}</p>`).join("")}</div>` : "") + modCachesHtml(MOD.ex || "hors");
 }
 function formModeles(el, brouillon){
   const mc = (MAILCFG && MAILCFG.mentions) || {};
@@ -3267,37 +3307,39 @@ function formModeles(el, brouillon){
   MOD = { blocs: c.blocs.map(b => Object.assign({}, b)), cases: c.cases.map(x => Object.assign({}, x)), ex: (MOD && MOD.ex) || "hors", mentions: (brouillon && brouillon.mentions) || MODA.mentions };
   const cur = MOD_CUR ? MODA.autres.find(x => x.id === MOD_CUR) : null;
   const barre = `<div class="mod-mbar" role="group" aria-label="Choisir le modèle à modifier"><span class="mod-mlab">Modèle :</span>
-    ${[{ id: "", nom: "Modèle standard" }].concat(MODA.autres).map(m => `<button type="button" class="mod-mchip" data-modcur="${esc(m.id)}" aria-pressed="${m.id === MOD_CUR}">${esc(m.nom || "Sans nom")}</button>`).join("")}
+    ${[{ id: "", nom: "Modèle standard" }].concat(MODA.autres).map(m => { const src0 = m.id ? m : MODA.std, mm = m.id === MOD_CUR ? MOD_PEEK() : src0, n = modProblemes(mm).length; return `<button type="button" class="mod-mchip" data-modcur="${esc(m.id)}" aria-pressed="${m.id === MOD_CUR}">${esc(m.nom || "Sans nom")}${n ? ` <span class="mod-warn" title="${n} point${n > 1 ? "s" : ""} à vérifier">⚠ ${n}</span>` : ""}</button>`; }).join("")}
     <button type="button" class="mod-mnew" id="modNew" title="Nouveau modèle, à partir d'une copie du modèle standard">＋ Nouveau modèle</button>
     ${cur ? `<label class="mod-mnom">Nom <input class="inp" id="modNom" value="${esc(cur.nom || "")}"></label><button type="button" class="mod-x" id="modDelM" title="Supprimer ce modèle (après Enregistrer)">Supprimer ce modèle</button>` : `<span class="mod-mhint">Le modèle standard est proposé par défaut dans « Préparer l'e-mail ».</span>`}</div>`;
-  const opt = (v, cur) => Object.keys(CONDS).map(k => `<option value="${k}"${k === cur ? " selected" : ""}>${CONDS[k]}</option>`).join("");
+  const opt = (v, cur) => Object.keys(CONDS_C).map(k => `<option value="${k}"${k === cur ? " selected" : ""}>${CONDS_C[k]}</option>`).join("");
+  const TABS = [["msg", "Texte du message", MOD.blocs.length], ["pj", "Pièces jointes", MOD.cases.length], ["bi", "Bulletin d'inscription", ""], ["cpf", "Mentions CPF", ""]];
+  const onglets = `<div class="mod-tabs" role="tablist">${TABS.map(([k, l, n]) => `<button type="button" role="tab" data-modtab="${k}" aria-selected="${MOD_TAB === k}">${l}${n !== "" ? ` <small>${n}</small>` : ""}</button>`).join("")}</div>`;
   const FICH = { "": "—", bulletin: "Bulletin prérempli (PDF)", devis: "Devis (document Word)", doc: "Document déposé (PDF, Word…)" };
   const docCtl = (x, i) => { if(x.fichier !== "doc") return ""; const id = x.docId || ""; const f = id && docInfo(id);
     return `<div class="mod-doc">${f ? `<span class="mod-docn" title="${esc(f.nom)}">📄 ${esc(f.nom)}</span><button type="button" class="mod-docb" data-docdl="${esc(id)}">Voir</button>` : `<span class="mod-docv">Aucun document</span>`}
       <label class="mod-docb mod-docup">${f ? "Remplacer" : "Déposer un fichier"}<input type="file" hidden data-docup="${i}"></label>${f ? `<button type="button" class="mod-docb icb" data-docrm="${i}" title="Retirer" aria-label="Retirer">${ic("trash")}</button>` : ""}</div>`; };
-  el.innerHTML = barre + `<div class="mod-grid"><div>
-    <div class="form mod-card"><h2>Texte du message${cur ? ` · <span class="mod-hn">${esc(cur.nom || "")}</span>` : ""}</h2>
+  el.innerHTML = barre + `<div id="modVerif"></div>` + `<div class="mod-grid"><div>${onglets}
+    <div class="form mod-card" data-modpane="msg"><h2>Texte du message${cur ? ` · <span class="mod-hn">${esc(cur.nom || "")}</span>` : ""}</h2>
       ${fmtBar()}<p class="mod-reps">Repères remplacés automatiquement : ${["prénom", "besoin", "formations", "tableau", "lien CPF", "pièces jointes"].map(k => `<button type="button" class="mod-tag" data-modins="{${k}}" title="Insérer à l'endroit du curseur">{${k}}</button>`).join("")}</p>
       <div id="modBlocs">${MOD.blocs.map((b, i) => `<div class="mod-bloc${b.actif === false ? " off" : ""}" data-mb="${i}">
         <div class="mod-bh"><span class="mod-ord"><button type="button" data-mbup="${i}" title="Monter"${i ? "" : " disabled"}>▲</button><button type="button" data-mbdown="${i}" title="Descendre"${i < MOD.blocs.length - 1 ? "" : " disabled"}>▼</button></span>
           <input class="mod-titre" data-mbk="titre" value="${esc(b.titre || "")}" aria-label="Nom du bloc">
-          <select data-mbk="cond" aria-label="Quand l'afficher">${opt(0, b.cond || "toujours")}</select>
+          <select data-mbk="cond" class="cond-${esc(b.cond || "toujours")}" aria-label="Quand l'afficher">${opt(0, b.cond || "toujours")}</select>
           <label class="mod-sw" title="Activer ou désactiver ce bloc"><input type="checkbox" data-mbk="actif"${b.actif === false ? "" : " checked"}><span></span></label>
-          ${(b.cond || "toujours") === "toujours" ? `<button type="button" class="mod-split" data-mbsplit="${i}" title="Créer deux versions de ce bloc : une pour les propositions avec CPF, une pour celles sans CPF">Séparer CPF / sans CPF</button>` : ""}<button type="button" class="mod-x" data-mbdel="${i}" title="Supprimer ce bloc">✕</button></div>
+          ${(b.cond || "toujours") === "toujours" ? `<button type="button" class="mod-split" data-mbsplit="${i}" title="Séparer en deux versions : une pour les propositions avec CPF, une pour celles sans CPF">⑂</button>` : ""}<button type="button" class="mod-x" data-mbdel="${i}" title="Supprimer ce bloc">✕</button></div>
         <textarea class="mod-txt" data-mbk="texte" rows="${Math.min(9, Math.max(2, String(b.texte || "").split("\n").length + 1))}">${esc(b.texte || "")}</textarea></div>`).join("")}</div>
       <button type="button" class="mod-add" id="modAddBloc">＋ Ajouter un bloc</button></div>
-    <div class="form mod-card"><h2>Cases à cocher (pièces jointes)</h2>
+    <div class="form mod-card" data-modpane="pj"><h2>Cases à cocher (pièces jointes)</h2>
       <table class="mod-cases"><tr><th>Libellé de la case</th><th>Phrase ajoutée au message</th><th>Affichée</th><th>Cochée par défaut</th><th>Fichier</th><th></th></tr>
       ${MOD.cases.map((x, i) => `<tr data-mc="${i}"><td><input class="inp" data-mck="libelle" value="${esc(x.libelle || "")}" placeholder="ex. Plan d'accès"></td><td><input class="inp" data-mck="phrase" value="${esc(x.phrase || "")}" placeholder="ex. le plan d'accès"></td>
-        <td><select class="inp" data-mck="cond">${opt(0, x.cond || "toujours")}</select></td><td class="n"><input type="checkbox" data-mck="defaut"${x.defaut ? " checked" : ""}></td>
+        <td><select class="inp cond-${esc(x.cond || "toujours")}" data-mck="cond">${opt(0, x.cond || "toujours")}</select></td><td class="n"><input type="checkbox" data-mck="defaut"${x.defaut ? " checked" : ""}></td>
         <td><select class="inp" data-mck="fichier">${Object.keys(FICH).map(k => `<option value="${k}"${(x.fichier || "") === k ? " selected" : ""}>${FICH[k]}</option>`).join("")}</select>${docCtl(x, i)}</td><td><button type="button" class="mod-x" data-mcdel="${i}" title="Supprimer cette case">✕</button></td></tr>`).join("")}</table>
       <button type="button" class="mod-add" id="modAddCase">＋ Ajouter une case</button>
       <p class="fhint">Les cases cochées forment la phrase « Vous trouverez ci-joint … » du bloc {pièces jointes}. Avec « Document déposé », la conseillère trouve un bouton ⬇ pour télécharger le fichier et le joindre.</p></div>
-    <div class="form mod-card"><h2>Bulletin d'inscription (modèle PDF)</h2>
+    <div class="form mod-card" data-modpane="bi"><h2>Bulletin d'inscription (modèle PDF)</h2>
       ${(() => { const f = docInfo(BI_DOC); return `<div class="mod-doc mod-bi">${f ? `<span class="mod-docn">📄 ${esc(f.nom)}</span><button type="button" class="mod-docb" data-docdl="${BI_DOC}">Voir</button>` : `<span class="mod-docv">Bulletin fourni avec l'outil</span><a class="mod-docb" href="bi-trame.pdf" target="_blank" rel="noopener">Voir</a>`}
         <label class="mod-docb mod-docup">${f ? "Remplacer" : "Déposer mon bulletin"}<input type="file" accept="application/pdf" hidden id="biUp"></label>${f ? `<button type="button" class="mod-docb" id="biRm">Revenir au bulletin d'origine</button>` : ""}</div>`; })()}
       <p class="fhint">Commun à tous les modèles. Le PDF doit être un <b>formulaire à remplir</b> contenant les champs « Intitulé de la formation », « Dates de formation souhaitées » et « Tarif de la formation » : l'outil les préremplit, le reste est complété par le client.</p></div>
-    <div class="form mod-card"><h2>Mentions CPF (notes * et ** du tableau)</h2>
+    <div class="form mod-card" data-modpane="cpf"><h2>Mentions CPF (notes * et ** du tableau)</h2>
       <p class="fhint" style="margin-top:0">Utilisées dans le document Word et dans le tableau de l'e-mail, seulement quand la proposition contient du CPF. Les montants servent aussi au calcul.</p>
       <div class="mod-mt"><label>Plafond de prise en charge CPF (€) <input class="inp" data-mmk="plafond" inputmode="numeric" value="${esc(MOD.mentions.plafond)}"></label>
         <label>Participation forfaitaire (€) <input class="inp" data-mmk="participation" inputmode="numeric" value="${esc(MOD.mentions.participation)}"></label></div>
@@ -3305,10 +3347,11 @@ function formModeles(el, brouillon){
       ${MOD.mentions.notes.map((n, i) => `<div class="mod-bloc"><div class="mod-bh"><span class="mod-titre" style="flex:1">Note ${i + 1}</span><label class="mod-gras"><input type="checkbox" data-mnb="${i}"${n[1] ? " checked" : ""}> en gras (titre)</label><button type="button" class="mod-x" data-mndel="${i}" title="Supprimer cette note">✕</button></div><textarea class="mod-txt" data-mn="${i}" rows="${n[1] ? 1 : Math.min(8, Math.ceil(String(n[0]).length / 95) + 1)}">${esc(n[0])}</textarea></div>`).join("")}
       <button type="button" class="mod-add" id="modAddNote">＋ Ajouter une note</button></div>
   </div><div class="mod-side"><div class="form mod-card"><h2>Aperçu en direct</h2>
-    <div class="mod-ex">Exemple : ${["hors", "cpf", "mixte"].map(k => `<button type="button" data-modex="${k}" aria-pressed="${MOD.ex === k}">${{ hors: "Hors CPF", cpf: "CPF", mixte: "Mixte" }[k]}</button>`).join("")}</div>
+    <div class="mod-ex">Exemple : ${["hors", "cpf", "mixte"].map(k => `<button type="button" data-modex="${k}" aria-pressed="${MOD.ex === k}">${{ hors: "Sans CPF (entreprise)", cpf: "CPF", mixte: "Mixte" }[k]}</button>`).join("")}</div>
     <div id="modPrev" class="mod-prev"></div>
     <p class="fhint">Chaque conseillère ajoute sa propre signature dans la fenêtre « Préparer l'e-mail ».</p></div>
-    <div class="actions mod-acts"><button type="button" class="btn" id="modDef" title="Remettre les textes et cases d'origine (sans enregistrer)">Textes d'origine</button><button type="button" class="btn" id="modAnn">Annuler</button><button type="button" class="btn primary" id="modSave">Enregistrer les modèles</button></div><p class="msg" id="formMsg" role="status"></p></div></div>`;
+    <div class="actions mod-acts"><button type="button" class="btn" id="modDef" title="Remettre les textes et cases d'origine (sans enregistrer)">Textes d'origine</button><button type="button" class="btn" id="modAnn">Annuler</button><button type="button" class="btn primary" id="modSave">Enregistrer les modèles</button></div><p class="mod-etat" id="modEtat"></p><p class="msg" id="formMsg" role="status"></p></div></div>`;
+  el.querySelectorAll("[data-modpane]").forEach(x => { x.hidden = x.dataset.modpane !== MOD_TAB; });
   modApercu();
 }
 function modLire(){ /* relit le formulaire dans MOD */
@@ -3358,6 +3401,8 @@ document.addEventListener("change", e => { if(MOD && e.target.matches && e.targe
 document.addEventListener("click", async e => {
   if(!MOD || !e.target.closest("#admForm")) return; const t = e.target.closest("button"); if(!t) return;
   const re = () => { const ex = MOD.ex; const keep = MOD; formModeles($("admForm")); MOD.blocs = keep.blocs; MOD.cases = keep.cases; MOD.mentions = keep.mentions; MOD.ex = ex; renderModFromMOD(); };
+  if(t.dataset.modtab){ modLire(); MOD_TAB = t.dataset.modtab; document.querySelectorAll("[data-modtab]").forEach(x => x.setAttribute("aria-selected", String(x === t))); document.querySelectorAll("#admForm [data-modpane]").forEach(x => { x.hidden = x.dataset.modpane !== MOD_TAB; }); return; }
+  if(t.dataset.modfix){ modLire(); const [k, i] = t.dataset.modfix.split(":"); const o = k === "bloc" ? MOD.blocs[+i] : MOD.cases[+i]; if(o) o.cond = "cpf"; if(k === "case") MOD_TAB = "pj"; else MOD_TAB = "msg"; re(); toast("Corrigé : pensez à enregistrer"); return; }
   if(t.dataset.modcur !== undefined){ modSync(); MOD_CUR = t.dataset.modcur; const ex = MOD.ex; MOD = null; formModeles($("admForm")); MOD.ex = ex; modApercu(); return; }
   if(t.id === "modNew"){ modSync(); const id = "m" + Date.now().toString(36); MODA.autres.push({ id, nom: "Nouveau modèle", blocs: clone(MODA.std.blocs), cases: clone(MODA.std.cases) });
     MOD_CUR = id; MOD = null; formModeles($("admForm")); modApercu(); $("admForm").dataset.dirty = "1"; toast("Modèle créé (copie du standard) : renommez-le, modifiez-le, puis enregistrez"); const n = $("modNom"); if(n){ n.focus(); n.select(); } return; }
