@@ -3249,6 +3249,9 @@ function mailCompose(cfg, r, V, p){
   /* repère vide : on retire aussi ce qui le précède (« : » ou espace), ex. « Bonjour {prénom}, » → « Bonjour, » */
   const remplir = t => String(t || "").replace(/([ \t]*:[ \t]*|[ \t]+)?\{([^}]+)\}/g, (all, pre, k) => { const v = val[k.trim().toLowerCase()]; if(v === undefined) return all; return v ? (pre || "") + v : ""; });
   const B = cfg.blocs.filter(b => b.actif !== false && condOk(b.cond, r)).map(b => remplir(b.texte).replace(/[ \t]+\n/g, "\n").trim()).filter(Boolean);
+  /* le tableau récapitulatif figure toujours (CPF ou non) : si le modèle ne l'a pas prévu pour ce cas, il est ajouté après la liste des formations */
+  if(r.lignes.length && !B.some(b => b.includes(MAIL_TAB))){ let k = F.length ? B.findIndex(b => b.includes(F[F.length - 1])) : -1; if(k < 0) k = Math.min(0, B.length - 1);
+    B.splice(k + 1, 0, "Voici le récapitulatif de votre proposition :", MAIL_TAB); }
   if(MAILP.signature) B.push(MAILP.signature.trim());
   return B.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
 }
