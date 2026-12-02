@@ -714,9 +714,11 @@ button .ic{pointer-events:none}
 .ap-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-left:6px;vertical-align:middle;border:1px solid #9CCBEA;background:#fff;color:#1F5A80;border-radius:999px;cursor:pointer;padding:0}
 .ap-btn:hover{background:#E6F2FB}.ap-btn .ic{width:14px;height:14px}
 .ap-ov{position:fixed;inset:0;z-index:1000;background:rgba(18,52,63,.55);display:flex;align-items:center;justify-content:center;padding:24px}
-.ap-box{background:#fff;border-radius:14px;width:min(1100px,100%);height:min(88vh,100%);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.ap-box{background:#fff;border-radius:14px;width:min(720px,100%);max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 .ap-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}.ap-head a.btn{text-decoration:none}.ap-head b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ap-body{position:relative;flex:1}.ap-body iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.ap-body{overflow:auto;padding:14px 18px 18px}.ap-tit{flex:1;min-width:0;display:flex;flex-direction:column}.ap-tit b{font-size:15px;color:#12343F;white-space:normal !important;overflow:visible !important}.ap-tit small{color:var(--muted)}
+.ap-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ap-f{background:#F4F9FC;border:1px solid #DCE9F2;border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:2px}.ap-f span{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#55707a}.ap-f b{font-size:14px;color:#12343F}.ap-f small{font-weight:400;color:var(--muted)}
+.ap-sec{margin-top:14px}.ap-sec h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#2A6F97}.ap-ses{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}.ap-ses li{background:#E6F2FB;border-radius:999px;padding:3px 11px;font-size:13.5px;color:#12343F}.ap-body iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .ap-wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--muted);gap:6px;padding:20px}
 body.ap-lock{overflow:hidden}
 .pt-interne{color:var(--muted);font-weight:400}
@@ -1438,7 +1440,7 @@ function renderDetail(){
   const n = cols.length, seul = cols.every(f => Object.keys(f.modules).length < 2);
   const rows = d.ordreModules.filter(m => cols.some(f => f.modules[m]));
   const txtOf = (f, m) => ((p.parcours[f.id].reponses||{})[m]) || (p.reponses||{})[m] || "";
-  const titre = (f, m) => { const t = esc(f.modules[m]); const u = safeUrl((f.liens||{})[m]); return u ? `<a class="mlink" href="${esc(u)}" target="_blank" rel="noopener" title="Ouvrir la fiche">${t}${ic("ext")}</a>${apBtn(u, f.modules[m])}` : t; };
+  const titre = (f, m) => { const t = esc(f.modules[m]); const u = safeUrl((f.liens||{})[m]); return u ? `<a class="mlink" href="${esc(u)}" target="_blank" rel="noopener" title="Ouvrir la fiche">${t}${ic("ext")}</a>${apBtn(f.id, m)}` : t + apBtn(f.id, m); };
   /* placement : chaque élément connaît sa ligne et sa colonne ; sur téléphone, on empile parcours par parcours pour l'en-tête et le pourquoi */
   const at = (r, c, span) => `style="grid-row:${r};grid-column:${c}${span?" / span "+span:""};--o:${r < 2 ? c*10 + r : 100 + r*10 + c}"`;
   const tarifs = f => {
@@ -1550,7 +1552,7 @@ function renderFormationDetail(el){
     ${parcours ? prixCarte(f) : ""}
     <div class="ff-mods">${mods.map(m => {
       const u = safeUrl(m.lien), t = u ? `<a class="mlink" href="${esc(u)}" target="_blank" rel="noopener">${esc(m.titre)}${ic("ext")}</a>` : esc(m.titre);
-      return `<div class="ff-mod">${parcours ? `<span class="code">${esc(m.code)}</span>` : ""}<div class="ff-mbody"><b>${t}${cpfBadge(cpfTexte(m.titre, m.cpf))}${u ? apBtn(u, m.titre) : ""}</b>${pied(m, { fid: f.id, parcours, avecM1, cert: parcours ? null : certInfo(f, m) })}${propCtl(f.id, m.code)}</div></div>`;
+      return `<div class="ff-mod">${parcours ? `<span class="code">${esc(m.code)}</span>` : ""}<div class="ff-mbody"><b>${t}${cpfBadge(cpfTexte(m.titre, m.cpf))}${apBtn(f.id, m.code)}</b>${pied(m, { fid: f.id, parcours, avecM1, cert: parcours ? null : certInfo(f, m) })}${propCtl(f.id, m.code)}</div></div>`;
     }).join("")}</div>
     <section class="ff-who"><h3>Proposée à</h3>
       ${enParcours.length ? `<div class="ff-sub">En parcours (${enParcours.length})</div><div class="ff-list">${enParcours.map(p => lien(p, ((p.parcours || []).findIndex(x => x.formation === f.id) === 0) ? "le plus adapté" : "")).join("")}</div>` : ""}
@@ -1715,17 +1717,30 @@ function navRestaurer(){
 }
 window.addEventListener("popstate", navRestaurer);
 
-/* aperçu du programme (page du site CCI) dans une fenêtre, sans quitter l'application */
-const apBtn = (u, t) => `<button type="button" class="ap-btn" data-apu="${esc(u)}" data-apt="${esc(t || "")}" title="Aperçu du programme" aria-label="Aperçu du programme">${ic("loupe")}</button>`;
-function apercuOuvrir(u, t){
+/* aperçu d'un module : résumé tiré de la base (le site CCI n'autorise pas l'affichage dans une autre application) */
+const apBtn = (fid, code) => `<button type="button" class="ap-btn" data-apf="${esc(fid)}" data-apc="${esc(code)}" title="Aperçu : dates, tarifs, certification, financement" aria-label="Aperçu du module">${ic("loupe")}</button>`;
+function apercuOuvrir(fid, code){
+  const x = rawFm(fid, code); if(!x || !x.m) return; const { f, m } = x;
+  const d = (RAW.domaines || []).find(y => y.id === f.domaine) || {}, parcours = (f.modules || []).length > 1;
+  const ses = aVenir(m), u = safeUrl(m.lien), ci = certInfo(f, m), cpf = cpfTexte(m.titre, m.cpf);
+  const j = ses.length ? joursDe(ses[0].texte) : 0, duree = j ? `${j} jour${j > 1 ? "s" : ""}` : (!parcours && f.duree ? f.duree : "");
+  const ligne = (lab, v) => v ? `<div class="ap-f"><span>${lab}</span><b>${v}</b></div>` : "";
+  const fin = finHtml(m).replace(/<details class="mfin">/, '<details class="mfin" open>');
   let o = $("apOverlay"); if(!o){ o = document.createElement("div"); o.id = "apOverlay"; o.className = "ap-ov"; document.body.appendChild(o); }
-  o.innerHTML = `<div class="ap-box" role="dialog" aria-modal="true" aria-label="Aperçu du programme"><div class="ap-head"><b>${esc(t || "Programme")}</b>
-    <a class="btn small" href="${esc(u)}" target="_blank" rel="noopener">${ic("ext")} Ouvrir dans un onglet</a><button type="button" class="btn small icb" id="apClose" title="Fermer (Échap)" aria-label="Fermer">✕</button></div>
-    <div class="ap-body"><div class="ap-wait">Chargement de la page…<br><small>Si rien ne s'affiche, le site n'autorise pas l'aperçu : utilisez « Ouvrir dans un onglet ».</small></div><iframe src="${esc(u)}" title="${esc(t || "Programme")}" referrerpolicy="no-referrer" onload="this.previousElementSibling.hidden=true"></iframe></div></div>`;
+  o.innerHTML = `<div class="ap-box" role="dialog" aria-modal="true" aria-label="Aperçu du module"><div class="ap-head"><div class="ap-tit"><b>${esc(m.titre)}</b><small>${esc(d.nom || "")}${parcours ? " · " + esc(f.nom) : ""}</small></div>
+    ${u ? `<a class="btn small" href="${esc(u)}" target="_blank" rel="noopener">${ic("ext")} Programme complet</a>` : ""}<button type="button" class="btn small icb" id="apClose" title="Fermer (Échap)" aria-label="Fermer">✕</button></div>
+    <div class="ap-body">
+      <div class="ap-grid">${ligne("Durée", esc(duree))}${ligne("Lieu", esc(lieuxTexte(f)))}
+        ${ligne("Tarif", esc(eur(m.tarif)))}${Number(m.tarifParcours) > 0 ? ligne("Tarif parcours", esc(eur(m.tarifParcours)) + " <small>(plusieurs modules)</small>") : ""}
+        ${ligne("Certification", (() => { const nom = (ci && ci.nom) || String(f.certification || "").replace(/\s*\(.*\)\s*$/, "") || String(d.certification || "").split(":")[0].trim(); return nom || ci ? esc(nom || "Certification") + (ci ? ` · ${esc(eur(ci.prix))}` : "") : ""; })())}${ligne("CPF", esc(cpf || "Non"))}
+        ${m.questionnaire || m.positionnement ? ligne("Positionnement", esc(m.positionnement || "Questionnaire de positionnement")) : ""}</div>
+      ${fin ? `<div class="ap-sec"><h4>Financement</h4>${fin}</div>` : ""}
+      <div class="ap-sec"><h4>Sessions à venir${ses.length ? ` (${ses.length})` : ""}</h4>${ses.length ? `<ul class="ap-ses">${ses.map(z => `<li>${esc(z.texte)}${z.lieu ? ` <small>· ${esc(z.lieu)}</small>` : ""}</li>`).join("")}</ul>` : `<p class="none">À la demande</p>`}</div>
+    </div></div>`;
   o.hidden = false; document.body.classList.add("ap-lock"); o.querySelector("#apClose").focus();
 }
 function apercuFermer(){ const o = $("apOverlay"); if(o){ o.hidden = true; o.innerHTML = ""; } document.body.classList.remove("ap-lock"); }
-document.addEventListener("click", e => { const b = e.target.closest("[data-apu]"); if(b){ e.preventDefault(); e.stopPropagation(); apercuOuvrir(b.dataset.apu, b.dataset.apt); return; }
+document.addEventListener("click", e => { const b = e.target.closest("[data-apf]"); if(b){ e.preventDefault(); e.stopPropagation(); apercuOuvrir(b.dataset.apf, b.dataset.apc); return; }
   if(e.target.id === "apClose" || e.target.id === "apOverlay") apercuFermer(); }, true);
 document.addEventListener("keydown", e => { if(e.key === "Escape" && $("apOverlay") && !$("apOverlay").hidden) apercuFermer(); });
 function toast(msg){ const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2400); }
