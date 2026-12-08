@@ -2673,6 +2673,9 @@ function propLigne(it){
 }
 function propCalcul(){
   const lignes = prop.items.map(propLigne).filter(Boolean);
+  /* ordre chronologique (récap, Word, e-mail) : date de début de la session choisie ; sans date (« à la demande ») en fin de liste */
+  const cleD = l => (l.sess && (l.sess.debut || (lireSession(l.sess.texte) || {}).debut)) || "9999";
+  lignes.sort((a, b) => cleD(a).localeCompare(cleD(b)));
   /* durée minimale pour le CPF (champ « CPF à partir de … jours » en Gestion) : vérifiée par dossier CPF (même certification) ;
      en dessous, les modules du dossier passent hors CPF dans la proposition et le devis */
   const jOf = l => l.jours || (() => { const v = aVenir(l.m); return v.length ? joursDe(v[0].texte) : 0; })();
